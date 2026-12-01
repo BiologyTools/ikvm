@@ -37,6 +37,22 @@ namespace IKVM.Java.Externs.jdk.@internal.misc
 
         public static int addressSize0(object self) => LegacyUnsafe.addressSize(self);
 
+        public static long allocateMemory0(object self, long bytes) => LegacyUnsafe.allocateMemory(self, bytes);
+
+        public static long reallocateMemory0(object self, long address, long bytes) =>
+            LegacyUnsafe.reallocateMemory(self, address, bytes);
+
+        public static void freeMemory0(object self, long address) => LegacyUnsafe.freeMemory(self, address);
+
+        public static void copyMemory0(object self, object source, long sourceOffset, object destination, long destinationOffset, long bytes) =>
+            LegacyUnsafe.copyMemory(self, source, sourceOffset, destination, destinationOffset, bytes);
+
+        public static void setMemory0(object self, object target, long offset, long bytes, byte value) =>
+            LegacyUnsafe.setMemory(self, target, offset, bytes, value);
+
+        public static void ensureClassInitialized0(object self, global::java.lang.Class type) =>
+            LegacyUnsafe.ensureClassInitialized(self, type);
+
         public static bool isBigEndian0(object self) => !BitConverter.IsLittleEndian;
 
         public static bool unalignedAccess0(object self) =>
@@ -59,6 +75,19 @@ namespace IKVM.Java.Externs.jdk.@internal.misc
 
         public static int getIntVolatile(object self, object target, long offset) =>
             LegacyUnsafe.getIntVolatile(self, target, offset);
+
+        public static int getInt(object self, object target, long offset) => LegacyUnsafe.getInt(self, target, offset);
+
+        public static long getLong(object self, object target, long offset) => LegacyUnsafe.getLong(self, target, offset);
+
+        public static void putChar(object self, object target, long offset, char value) =>
+            LegacyUnsafe.putChar(self, target, offset, value);
+
+        public static object getObject(object self, object target, long offset) =>
+            LegacyUnsafe.getObject(self, target, offset);
+
+        public static void putObject(object self, object target, long offset, object value) =>
+            LegacyUnsafe.putObject(self, target, offset, value);
 
         public static object getObjectVolatile(object self, object target, long offset) =>
             LegacyUnsafe.getObjectVolatile(self, target, offset);

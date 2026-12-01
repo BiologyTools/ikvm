@@ -100,6 +100,7 @@ namespace IKVM.Runtime
             intrinsics.Add(new IntrinsicKey("java.util.concurrent.atomic.AtomicReferenceFieldUpdater", "newUpdater", "(Ljava.lang.Class;Ljava.lang.Class;Ljava.lang.String;)Ljava.util.concurrent.atomic.AtomicReferenceFieldUpdater;"), AtomicReferenceFieldUpdater_newUpdater);
 #if IMPORTER
             intrinsics.Add(new IntrinsicKey("sun.reflect.Reflection", "getCallerClass", "()Ljava.lang.Class;"), Reflection_getCallerClass);
+            intrinsics.Add(new IntrinsicKey("jdk.internal.reflect.Reflection", "getCallerClass", "()Ljava.lang.Class;"), Reflection_getCallerClass);
             intrinsics.Add(new IntrinsicKey("ikvm.internal.CallerID", "getCallerID", "()Likvm.internal.CallerID;"), CallerID_getCallerID);
 #endif
             intrinsics.Add(new IntrinsicKey("ikvm.runtime.Util", "getInstanceTypeFromClass", "(Ljava.lang.Class;)Lcli.System.Type;"), Util_getInstanceTypeFromClass);
@@ -322,6 +323,7 @@ namespace IKVM.Runtime
 
         static bool Reflection_getCallerClass(EmitIntrinsicContext eic)
         {
+            var java11 = eic.Method.DeclaringType.Name == "jdk.internal.reflect.Reflection";
             if (eic.Caller.HasCallerID)
             {
                 int arg = eic.Caller.GetParametersForDefineMethod().Length - 1;
@@ -344,8 +346,17 @@ namespace IKVM.Runtime
                 mw.EmitCallvirt(eic.Emitter);
                 return true;
             }
-            else if (RuntimeByteCodeJavaType.RequiresDynamicReflectionCallerClass(eic.ClassFile.Name, eic.Caller.Name, eic.Caller.Signature))
+            else if (RuntimeByteCodeJavaType.RequiresDynamicReflectionCallerClass(eic.ClassFile.Name, eic.Caller.Name, eic.Caller.Signature, java11))
             {
+                if (java11)
+                {
+                    var caller = (MethodBuilder)eic.Caller.GetMethod();
+                    caller.SetImplementationFlags(caller.GetMethodImplementationFlags() | MethodImplAttributes.NoInlining);
+                    var reflection = eic.Context.TypeWrapper.Context.Resolver.ResolveRuntimeType("IKVM.Java.Externs.jdk.internal.reflect.Reflection").AsReflection();
+                    eic.Emitter.Emit(OpCodes.Call, reflection.GetMethod("getCallerClassForReflection", Type.EmptyTypes));
+                    return true;
+                }
+
                 // since the non-intrinsic version of Reflection.getCallerClass() always throws an exception, we have to redirect to the dynamic version
                 var getCallerClass = eic.Context.TypeWrapper.Context.ClassLoaderFactory.LoadClassCritical("sun.reflect.Reflection").GetMethod("getCallerClass", "(I)Ljava.lang.Class;", false);
                 getCallerClass.Link();

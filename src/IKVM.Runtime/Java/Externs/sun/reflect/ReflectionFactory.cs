@@ -146,6 +146,19 @@ namespace IKVM.Java.Externs.sun.reflect
             return nargs;
         }
 
+        internal static object InvokeConstructor(RuntimeJavaMethod constructor, object[] arguments)
+        {
+            arguments = ConvertArgs(constructor.DeclaringType.ClassLoader, constructor.GetParameters(), arguments);
+            try
+            {
+                return constructor.CreateInstance(arguments);
+            }
+            catch (Exception exception)
+            {
+                throw new global::java.lang.reflect.InvocationTargetException(global::ikvm.runtime.Util.mapException(exception));
+            }
+        }
+
         sealed class MethodAccessorImpl : global::sun.reflect.MethodAccessor
         {
 
@@ -243,18 +256,7 @@ namespace IKVM.Java.Externs.sun.reflect
             }
 
             [IKVM.Attributes.HideFromJava]
-            public object newInstance(object[] args)
-            {
-                args = ConvertArgs(mw.DeclaringType.ClassLoader, mw.GetParameters(), args);
-                try
-                {
-                    return mw.CreateInstance(args);
-                }
-                catch (Exception x)
-                {
-                    throw new global::java.lang.reflect.InvocationTargetException(global::ikvm.runtime.Util.mapException(x));
-                }
-            }
+            public object newInstance(object[] args) => InvokeConstructor(mw, args);
         }
 
         sealed class SerializationConstructorAccessorImpl : global::sun.reflect.ConstructorAccessor

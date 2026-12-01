@@ -169,7 +169,7 @@ namespace IKVM.Runtime
             try
             {
                 if (RuntimeUtil.IsWindows)
-                    sun.misc.Signal.handle(new sun.misc.Signal("BREAK"), sun.misc.SignalHandler.SIG_DFL);
+                    IKVM.Java.Externs.sun.misc.Signal.InstallConsoleBreakHandler();
             }
             catch (java.lang.IllegalArgumentException)
             {

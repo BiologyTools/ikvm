@@ -373,3 +373,151 @@ diff --git a/java/lang/System.java b/java/lang/System.java
 
      /* The security manager for the system.
       */
+diff --git a/java/security/ProtectionDomain.java b/java/security/ProtectionDomain.java
+--- a/java/security/ProtectionDomain.java
++++ b/java/security/ProtectionDomain.java
+@@ -131,16 +131,19 @@ public class ProtectionDomain {
+     }
+
+     /* CodeSource */
+-    private CodeSource codesource ;
++    private volatile CodeSource codesource;
++
++    // Managed class loaders request a domain before they can supply its Java metadata.
++    private final cli.System.Reflection.Assembly assembly;
+
+     /* ClassLoader the protection domain was consed from */
+-    private ClassLoader classloader;
++    private volatile ClassLoader classloader;
+
+     /* Principals running-as within this protection domain */
+     private Principal[] principals;
+
+     /* the rights this protection domain is granted */
+-    private PermissionCollection permissions;
++    private volatile PermissionCollection permissions;
+
+     /* if the permissions object has AllPermission */
+     private boolean hasAllPerm = false;
+@@ -154,6 +157,25 @@ public class ProtectionDomain {
+      */
+     final Key key = new Key();
+
++    @cli.IKVM.Attributes.HideFromJavaAttribute.Annotation
++    ProtectionDomain(cli.System.Reflection.Assembly assembly) {
++        this.assembly = assembly;
++        this.hasAllPerm = true;
++        this.staticPermissions = true;
++        this.principals = new Principal[0];
++    }
++
++    private CodeSource getAssemblyCodeSource() {
++        java.net.URL location = null;
++        try {
++            if (false) throw new cli.System.NotSupportedException();
++            location = new java.net.URL(assembly.get_EscapedCodeBase());
++        } catch (java.net.MalformedURLException | cli.System.NotSupportedException ignored) {
++            // Dynamic assemblies can have no codebase.
++        }
++        return new CodeSource(location, (java.security.cert.Certificate[]) null);
++    }
++
+     /**
+      * Creates a new ProtectionDomain with the given CodeSource and
+      * Permissions. If the permissions object is not null, then
+@@ -170,6 +192,7 @@ public class ProtectionDomain {
+      */
+     public ProtectionDomain(CodeSource codesource,
+                             PermissionCollection permissions) {
++        this.assembly = null;
+         this.codesource = codesource;
+         if (permissions != null) {
+             this.permissions = permissions;
+@@ -218,6 +241,7 @@ public class ProtectionDomain {
+                             PermissionCollection permissions,
+                             ClassLoader classloader,
+                             Principal[] principals) {
++        this.assembly = null;
+         this.codesource = codesource;
+         if (permissions != null) {
+             this.permissions = permissions;
+@@ -239,7 +263,15 @@ public class ProtectionDomain {
+      * @since 1.2
+      */
+     public final CodeSource getCodeSource() {
+-        return this.codesource;
++        if (codesource == null && assembly != null) {
++            CodeSource source = getAssemblyCodeSource();
++            synchronized (principals) {
++                if (codesource == null) {
++                    codesource = source;
++                }
++            }
++        }
++        return codesource;
+     }
+
+
+@@ -250,7 +282,10 @@ public class ProtectionDomain {
+      * @since 1.4
+      */
+     public final ClassLoader getClassLoader() {
+-        return this.classloader;
++        if (classloader == null && assembly != null) {
++            classloader = ikvm.runtime.AssemblyClassLoader.getAssemblyClassLoader(assembly);
++        }
++        return classloader;
+     }
+
+
+@@ -273,6 +308,16 @@ public class ProtectionDomain {
+      * @see Policy#getPermissions(ProtectionDomain)
+      */
+     public final PermissionCollection getPermissions() {
++        if (permissions == null && assembly != null) {
++            synchronized (principals) {
++                if (permissions == null) {
++                    Permissions granted = new Permissions();
++                    granted.add(new AllPermission());
++                    granted.setReadOnly();
++                    permissions = granted;
++                }
++            }
++        }
+         return permissions;
+     }
+
+@@ -426,8 +471,8 @@ public class ProtectionDomain {
+                                       getPermissions();
+
+         return "ProtectionDomain "+
+-            " "+codesource+"\n"+
+-            " "+classloader+"\n"+
++            " "+getCodeSource()+"\n"+
++            " "+getClassLoader()+"\n"+
+             " "+pals+"\n"+
+             " "+pc+"\n";
+     }
+@@ -481,7 +526,7 @@ public class ProtectionDomain {
+
+     private PermissionCollection mergePermissions() {
+         if (staticPermissions)
+-            return permissions;
++            return getPermissions();
+
+         PermissionCollection perms =
+             java.security.AccessController.doPrivileged
+diff --git a/jdk/internal/misc/Signal.java b/jdk/internal/misc/Signal.java
+--- a/jdk/internal/misc/Signal.java
++++ b/jdk/internal/misc/Signal.java
+@@ -236,7 +236,9 @@ public final class Signal {
+      */
+     private static native long handle0(int sig, long nativeH);
+     /* Raise a given signal number */
+-    private static native void raise0(int sig);
++    private static void raise0(int sig) {
++        dispatch(sig);
++    }
+
+     /**
+      * This is the signal handler interface expected in <code>Signal.handle</code>.

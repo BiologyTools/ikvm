@@ -881,7 +881,7 @@ namespace IKVM.Runtime
             }
 
             var mw = (RuntimeJavaMethod)implMethod.Member;
-            if (mw == null || mw.HasCallerID || RuntimeByteCodeJavaType.RequiresDynamicReflectionCallerClass(mw.DeclaringType.Name, mw.Name, mw.Signature))
+            if (mw == null || mw.HasCallerID || RuntimeByteCodeJavaType.RequiresDynamicReflectionCallerClass(mw))
                 return false;
 
             RuntimeJavaType instance;

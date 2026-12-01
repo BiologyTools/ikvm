@@ -109,6 +109,33 @@ namespace IKVM.Java.Externs.java.lang
 #endif
             }
 
+            public static bool load0(object self, string name, bool isBuiltin, bool throwExceptionIfFail)
+            {
+#if FIRST_PASS
+                throw new NotImplementedException();
+#else
+                // findBuiltinLib has already ruled out libraries linked into the VM.
+                if (isBuiltin)
+                    return false;
+
+                var library = (global::java.lang.ClassLoader.NativeLibrary)self;
+                var caller = RuntimeJavaType.FromClass(global::java.lang.ClassLoader.NativeLibrary.getFromClass());
+                library.handle = JNINativeLoader.LoadLibrary(name, caller, throwExceptionIfFail);
+                return library.handle != 0;
+#endif
+            }
+
+            public static long findEntry(object self, string name)
+            {
+#if FIRST_PASS
+                throw new NotImplementedException();
+#else
+                var library = (global::java.lang.ClassLoader.NativeLibrary)self;
+                lock (JNINativeLoader.SyncRoot)
+                    return library.handle == 0 ? 0 : (long)LibJvm.Instance.JVM_FindLibraryEntry((nint)library.handle, name);
+#endif
+            }
+
             /// <summary>
             /// Implements the backing for the native 'find' method.
             /// </summary>

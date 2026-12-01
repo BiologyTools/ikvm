@@ -46,7 +46,7 @@ namespace IKVM.Java.Externs.sun.misc
 		private const int SIGBREAK = 21;    /* Ctrl-Break sequence */
 		private const int SIGABRT = 22;     /* abnormal termination triggered by abort call */
 
-		private static Dictionary<int, long> handler = new Dictionary<int, long>();
+		private static readonly Dictionary<int, long> handler = new Dictionary<int, long>();
 
 		// Delegate type to be used as the Handler Routine for SetConsoleCtrlHandler
 		private delegate Boolean ConsoleCtrlDelegate(CtrlTypes CtrlType);
@@ -159,38 +159,42 @@ namespace IKVM.Java.Externs.sun.misc
 			defaultConsoleCtrlDelegate = new CriticalCtrlHandler();
 		}
 
+		internal static void InstallConsoleBreakHandler() => handle0(SIGBREAK, 0);
+
 		// Register a signal handler
 		public static long handle0(int sig, long nativeH)
 		{
-			long oldHandler;
-			handler.TryGetValue(sig, out oldHandler);
-			switch (nativeH)
+			lock (handler)
 			{
-				case 0: // Default Signal Handler
-					if (defaultConsoleCtrlDelegate == null && Environment.OSVersion.Platform == PlatformID.Win32NT)
-					{
-						try
+				handler.TryGetValue(sig, out var oldHandler);
+				switch (nativeH)
+				{
+					case 0: // Default Signal Handler
+						if (defaultConsoleCtrlDelegate == null && Environment.OSVersion.Platform == PlatformID.Win32NT)
 						{
-							RegisterCriticalCtrlHandler();
+							try
+							{
+								RegisterCriticalCtrlHandler();
+							}
+							catch (SecurityException)
+							{
+							}
 						}
-						catch (SecurityException)
+						break;
+					case 1: // Ignore Signal
+						break;
+					case 2: // Custom Signal Handler
+						switch (sig)
 						{
+							case SIGBREAK:
+							case SIGFPE:
+								return -1;
 						}
-					}
-					break;
-				case 1: // Ignore Signal
-					break;
-				case 2: // Custom Signal Handler
-					switch (sig)
-					{
-						case SIGBREAK:
-						case SIGFPE:
-							return -1;
-					}
-					break;
+						break;
+				}
+				handler[sig] = nativeH;
+				return oldHandler;
 			}
-			handler[sig] = nativeH;
-			return oldHandler;
 		}
 
 		public static void raise0(int sig)

@@ -199,7 +199,8 @@ namespace IKVM.Runtime
 
             bool SupportsCallerID(ClassFile.Method method)
             {
-                if ((classFile.Name == "sun.reflect.Reflection" && method.Name == "getCallerClass") || (classFile.Name == "java.lang.SecurityManager" && method.Name == "checkMemberAccess"))
+                if (((classFile.Name is "sun.reflect.Reflection" or "jdk.internal.reflect.Reflection") && method.Name == "getCallerClass") ||
+                    (classFile.Name == "java.lang.SecurityManager" && method.Name == "checkMemberAccess"))
                 {
                     // ignore CallerSensitive on methods that don't need CallerID parameter
                     return false;
@@ -215,7 +216,7 @@ namespace IKVM.Runtime
                     // We also don't support a CallerID method overriding a method or implementing an interface.
                     return true;
                 }
-                else if (RequiresDynamicReflectionCallerClass(classFile.Name, method.Name, method.Signature))
+                else if (RequiresDynamicReflectionCallerClass(classFile.Name, method.Name, method.Signature, classFile.MajorVersion >= 55))
                 {
                     // We don't support CallerID for virtual methods that can be overridden or implement an interface,
                     // so these methods will do a dynamic stack walk if when Reflection.getCallerClass() is used.

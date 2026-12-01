@@ -28,7 +28,8 @@ $threadSources = (New-Item -ItemType Directory "$work/thread-source").FullName
 $threadClasses = (New-Item -ItemType Directory "$work/thread-classes").FullName
 Copy-Item -LiteralPath "$repository/src/IKVM.Java/local/java/lang/Thread.java" -Destination $threadSources
 
-$files = @('java/lang/Class.java', 'java/lang/ClassLoader.java', 'java/security/AccessController.java', 'java/io/FileDescriptor.java', 'java/lang/System.java')
+$files = @('java/lang/Class.java', 'java/lang/ClassLoader.java', 'java/lang/System.java', 'java/io/FileDescriptor.java',
+    'java/security/AccessController.java', 'java/security/ProtectionDomain.java', 'jdk/internal/misc/Signal.java')
 $sourceArchive = [IO.Compression.ZipFile]::OpenRead((Join-Path $jdk 'lib/src.zip'))
 try {
     foreach ($file in $files) {
@@ -54,7 +55,9 @@ try {
     $env:GIT_CEILING_DIRECTORIES = $previousCeiling
 }
 
-foreach ($file in 'ikvm/runtime/Util.class', 'ikvm/lang/Internal.class', 'ikvm/lang/Property.class', 'ikvm/internal/CallerID.class', 'java/lang/ClassSerializationProxy.class') {
+$helperClasses = @('ikvm/runtime/Util.class', 'ikvm/runtime/AssemblyClassLoader.class', 'ikvm/lang/Internal.class',
+    'ikvm/lang/Property.class', 'ikvm/internal/CallerID.class', 'java/lang/ClassSerializationProxy.class')
+foreach ($file in $helperClasses) {
     $target = Join-Path $sources $file
     $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target))
     Copy-Item -LiteralPath (Join-Path $legacyClasses $file) -Destination $target

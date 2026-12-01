@@ -1006,15 +1006,30 @@ namespace IKVM.Runtime
         }
 #endif
 
-        internal static bool RequiresDynamicReflectionCallerClass(string classFile, string method, string signature)
+        internal static bool RequiresDynamicReflectionCallerClass(RuntimeJavaMethod method)
+        {
+            var type = method.DeclaringType;
+            return RequiresDynamicReflectionCallerClass(type.Name, method.Name, method.Signature, false)
+                || (IsJava11ReflectionAccess(type.Name, method.Name, method.Signature) &&
+                    type.Context.ClassLoaderFactory.GetBootstrapClassLoader().TryLoadClassByName("jdk.internal.reflect.Reflection") != null);
+        }
+
+        internal static bool RequiresDynamicReflectionCallerClass(string classFile, string method, string signature, bool java11)
         {
             return (classFile == "java.lang.ClassLoader" && method == "getParent" && signature == "()Ljava.lang.ClassLoader;")
                 || (classFile == "java.lang.Thread" && method == "getContextClassLoader" && signature == "()Ljava.lang.ClassLoader;")
                 || (classFile == "java.io.ObjectStreamField" && method == "getType" && signature == "()Ljava.lang.Class;")
                 || (classFile == "javax.sql.rowset.serial.SerialJavaObject" && method == "getFields" && signature == "()[Ljava.lang.reflect.Field;")
-                ;
+                || (java11 && IsJava11ReflectionAccess(classFile, method, signature));
         }
 
+        static bool IsJava11ReflectionAccess(string classFile, string method, string signature)
+        {
+            return ((classFile is "java.lang.reflect.AccessibleObject" or "java.lang.reflect.Constructor" or "java.lang.reflect.Field" or "java.lang.reflect.Method")
+                    && method == "setAccessible" && signature == "(Z)V")
+                || (classFile == "java.lang.reflect.AccessibleObject" &&
+                    ((method == "trySetAccessible" && signature == "()Z") || (method == "canAccess" && signature == "(Ljava.lang.Object;)Z")));
+        }
 
         internal override object[] GetConstantPool()
         {

@@ -49,8 +49,9 @@ namespace IKVM.Runtime.JNI
         /// </summary>
         /// <param name="filename"></param>
         /// <param name="fromClass"></param>
+        /// <param name="throwExceptionIfFail">Whether to propagate an operating-system load failure.</param>
         /// <returns></returns>
-        public static long LoadLibrary(string filename, RuntimeJavaType fromClass)
+        public static long LoadLibrary(string filename, RuntimeJavaType fromClass, bool throwExceptionIfFail = true)
         {
             JVM.Context.Diagnostics.GenericJniInfo($"loadLibrary: '{filename}' fromClass '{fromClass}'");
 
@@ -60,8 +61,17 @@ namespace IKVM.Runtime.JNI
 
                 try
                 {
-                    // attempt to load the native library
-                    if ((p = LibJvm.Instance.JVM_LoadLibrary(filename)) == 0)
+                    // This option controls the OS loader call. JNI_OnLoad and ownership errors still propagate.
+                    try
+                    {
+                        p = LibJvm.Instance.JVM_LoadLibrary(filename);
+                    }
+                    catch (java.lang.UnsatisfiedLinkError) when (!throwExceptionIfFail)
+                    {
+                        return 0;
+                    }
+
+                    if (p == 0)
                     {
                         JVM.Context.Diagnostics.GenericJniInfo($"Failed to load library: path = '{filename}', message = {"NULL handle returned."}");
                         return 0;

@@ -40,6 +40,9 @@ using Type = IKVM.Reflection.Type;
 #else
 using System.Reflection;
 
+#if !FIRST_PASS
+using IKVM.Runtime.Accessors.Java.Net;
+#endif
 using IKVM.Runtime.Vfs;
 #endif
 
@@ -85,7 +88,8 @@ namespace IKVM.Runtime
             AssemblyName[] internalsVisibleTo;
             string[] jarList;
 #if !IMPORTER && !EXPORTER && !FIRST_PASS
-            sun.misc.URLClassPath urlClassPath;
+            static URLClassPathAccessor urlClassPathAccessor;
+            object urlClassPath;
 #endif
 
             /// <summary>
@@ -414,19 +418,20 @@ namespace IKVM.Runtime
 
             internal java.util.Enumeration FindResources(string name)
             {
+                if (jarList == null)
+                    return global::java.util.Collections.emptyEnumeration();
+
+                var accessor = JVM.Internal.BaseAccessors.Get(ref urlClassPathAccessor);
                 if (urlClassPath == null)
                 {
-                    if (jarList == null)
-                        return global::java.util.Collections.emptyEnumeration();
-
                     var urls = new List<java.net.URL>();
                     foreach (var jar in jarList)
                         urls.Add(MakeResourceURL(assembly, jar));
 
-                    Interlocked.CompareExchange(ref urlClassPath, new sun.misc.URLClassPath(urls.ToArray()), null);
+                    Interlocked.CompareExchange(ref urlClassPath, accessor.Init(urls.ToArray()), null);
                 }
 
-                return urlClassPath.findResources(name, true);
+                return accessor.InvokeFindResources(urlClassPath, name, true);
             }
 
 #endif
