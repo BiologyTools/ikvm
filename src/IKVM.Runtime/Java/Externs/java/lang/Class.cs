@@ -420,8 +420,7 @@ namespace IKVM.Java.Externs.java.lang
         /// Implements the native method for 'getPrimitiveClass'.
         /// </summary>
         /// <remarks>
-        /// This method isn't used anymore (because it is an intrinsic (during core class library compilation))
-        /// it still remains for compat because it might be invoked through reflection by evil code
+        /// Core library imports can replace this call when the IKVM-specific Class constructor is available.
         /// </remarks>
         /// <param name="name"></param>
         /// <returns></returns>

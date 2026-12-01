@@ -405,9 +405,13 @@ namespace IKVM.Runtime
 
         static bool Class_getPrimitiveClass(EmitIntrinsicContext eic)
         {
+            // The replacement requires IKVM's Class constructor. Other class libraries use the native call.
+            var mw = eic.Context.TypeWrapper.Context.JavaBase.TypeOfJavaLangClass.GetMethod("<init>", "(Lcli.System.Type;)V", false);
+            if (mw == null)
+                return false;
+
             eic.Emitter.Emit(OpCodes.Pop);
             eic.Emitter.Emit(OpCodes.Ldnull);
-            var mw = eic.Context.TypeWrapper.Context.JavaBase.TypeOfJavaLangClass.GetMethod("<init>", "(Lcli.System.Type;)V", false);
             mw.Link();
             mw.EmitNewobj(eic.Emitter);
             return true;

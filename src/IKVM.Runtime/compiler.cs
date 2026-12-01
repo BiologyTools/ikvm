@@ -3380,7 +3380,17 @@ namespace IKVM.Runtime
 
             internal static void EmitLinkToCall(RuntimeContext context, CodeEmitter ilgen, RuntimeJavaType[] args, RuntimeJavaType retType)
             {
-#if !FIRST_PASS && !IMPORTER
+#if !FIRST_PASS
+                var memberNameType = context.ClassLoaderFactory.LoadClassCritical("java.lang.invoke.MemberName");
+                var targetField = memberNameType.GetFieldWrapper("vmtarget", "Ljava.lang.Object;");
+                targetField?.Link();
+                var field = targetField?.GetField();
+                // In compiled libraries this field is hidden from the Java member table.
+                if (field == null && memberNameType is not RuntimeByteCodeJavaType)
+                    field = memberNameType.TypeAsSignatureType.GetField("vmtarget", BindingFlags.Instance | BindingFlags.NonPublic);
+                if (field == null)
+                    throw new InvalidOperationException($"Missing method handle target field in '{memberNameType.Name}'.");
+
                 CodeEmitterLocal[] temps = new CodeEmitterLocal[args.Length];
                 for (int i = args.Length - 1; i > 0; i--)
                 {
@@ -3393,7 +3403,8 @@ namespace IKVM.Runtime
                 Array.Resize(ref args, args.Length - 1);
                 Type delegateType = context.MethodHandleUtil.CreateMemberWrapperDelegateType(args, retType);
                 ilgen.Emit(OpCodes.Ldloc, temps[args.Length]);
-                ilgen.Emit(OpCodes.Ldfld, typeof(java.lang.invoke.MemberName).GetField("vmtarget", BindingFlags.Instance | BindingFlags.NonPublic));
+                memberNameType.EmitCheckcast(ilgen);
+                ilgen.Emit(OpCodes.Ldfld, field);
                 ilgen.Emit(OpCodes.Castclass, delegateType);
                 for (int i = 0; i < args.Length; i++)
                 {

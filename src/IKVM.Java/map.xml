@@ -293,11 +293,7 @@
                 <parameter name="builder" />
                 <alternateBody>
                     <ldarg_0 />
-                    <ldfld class="java.lang.StringBuilder" name="value" sig="[C" />
-                    <ldc_i4_0 />
-                    <ldarg_0 />
-                    <ldfld class="java.lang.StringBuilder" name="count" sig="I" />
-                    <newobj type="System.String" name=".ctor" sig="([CII)V" />
+                    <callvirt class="java.lang.StringBuilder" name="toString" sig="()Ljava.lang.String;" />
                     <ret />
                 </alternateBody>
             </constructor>
