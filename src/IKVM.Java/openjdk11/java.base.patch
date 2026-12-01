@@ -1,21 +1,22 @@
 diff --git a/java/lang/Class.java b/java/lang/Class.java
 --- a/java/lang/Class.java
 +++ b/java/lang/Class.java
-@@ -168,7 +168,42 @@ public final class Class<T> implements java.io.Serializable,
+@@ -168,11 +168,41 @@ public final class Class<T> implements java.io.Serializable,
       * This constructor is not used and prevents the default constructor being
       * generated.
       */
+-    private Class(ClassLoader loader, Class<?> arrayComponentType) {
 +    // IKVM stores the CLR type of the class literal alongside the Java fields.
 +    @cli.IKVM.Attributes.HideFromJavaAttribute.Annotation
 +    final cli.System.Type type;
 +
 +    @cli.IKVM.Attributes.HideFromJavaAttribute.Annotation
 +    Class(cli.System.Type type) {
-+        this(null, null, type);
++        this(null, type);
 +    }
 +
 +    private Class(ClassLoader loader) {
-+        this(loader, null, null);
++        this(loader, null);
 +    }
 +
 +    @cli.System.Runtime.CompilerServices.SpecialNameAttribute.Annotation
@@ -35,15 +36,33 @@ diff --git a/java/lang/Class.java b/java/lang/Class.java
 +
 +    private native String getSigName();
 +
-     private Class(ClassLoader loader, Class<?> arrayComponentType) {
-+        this(loader, arrayComponentType, null);
-+    }
-+
-+    private Class(ClassLoader loader, Class<?> arrayComponentType, cli.System.Type type) {
++    private Class(ClassLoader loader, cli.System.Type type) {
 +        this.type = type;
          // Initialize final field for classLoader.  The initialization value of non-null
          // prevents future JIT optimizations from assuming this final field is null.
          classLoader = loader;
+-        componentType = arrayComponentType;
+     }
+
+     /**
+@@ -1148,16 +1178,7 @@ public final class Class<T> implements java.io.Serializable,
+      * @see     java.lang.reflect.Array
+      * @since 1.1
+      */
+-    public Class<?> getComponentType() {
+-        // Only return for array types. Storage may be reused for Class for instance types.
+-        if (isArray()) {
+-            return componentType;
+-        } else {
+-            return null;
+-        }
+-    }
+-
+-    private final Class<?> componentType;
++    public native Class<?> getComponentType();
+
+
+     /**
 diff --git a/java/lang/ClassLoader.java b/java/lang/ClassLoader.java
 --- a/java/lang/ClassLoader.java
 +++ b/java/lang/ClassLoader.java

@@ -93,7 +93,8 @@ $patchedClasses = @(Get-ChildItem $overlays -Recurse -Filter '*.class' | ForEach
 $references = @(Get-ChildItem $framework -Filter '*.dll' | ForEach-Object { "-reference:$($_.FullName)" })
 $version = [Reflection.AssemblyName]::GetAssemblyName($runtime).Version
 $javaAssembly = Join-Path $work 'IKVM.Java.dll'
-$options = @('-bootstrap', '-nostdlib', '-target:library', '-assembly:IKVM.Java', "-version:$version",
+# Match the normal class library build's final-field ABI for managed runtime callers.
+$options = @('-bootstrap', '-nostdlib', '-strictfinalfieldsemantics', '-target:library', '-assembly:IKVM.Java', "-version:$version",
     "-out:$javaAssembly", "-keyfile:$repository/ikvm.snk", "-runtime:$runtime", "-reference:$runtime",
     "-assemblyattributes:$legacyClasses/__AssemblyInfo.class", "-lib:$framework", "-remap:$remap")
 & $compiler @options @references $helperJar @helpers @patchedClasses "$jdk/jmods/java.base.jmod" *> "$work/ikvmc.log"
