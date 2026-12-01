@@ -25,6 +25,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using System.IO.MemoryMappedFiles;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -1010,9 +1011,9 @@ namespace IKVM.Tools.Importer
             }
         }
 
-        static bool IsExcludedOrStubLegacy(RuntimeContext context, StaticCompiler compiler, ImportState options, IDiagnosticHandler diagnostics, ZipArchiveEntry ze, byte[] data)
+        static bool IsExcludedOrStubLegacy(RuntimeContext context, StaticCompiler compiler, ImportState options, IDiagnosticHandler diagnostics, string entryName, byte[] data)
         {
-            if (ze.Name.EndsWith(".class", StringComparison.OrdinalIgnoreCase))
+            if (entryName.EndsWith(".class", StringComparison.OrdinalIgnoreCase))
             {
                 try
                 {
@@ -1077,7 +1078,7 @@ namespace IKVM.Tools.Importer
                     {
                         found = true;
                         var data = ReadFromZip(ze);
-                        if (IsExcludedOrStubLegacy(context, compiler, options, diagnostics, ze, data))
+                        if (IsExcludedOrStubLegacy(context, compiler, options, diagnostics, ze.Name, data))
                         {
                             continue;
                         }
@@ -1107,10 +1108,50 @@ namespace IKVM.Tools.Importer
             }
         }
 
+        void ProcessJmodFile(RuntimeContext context, StaticCompiler compiler, ImportState options, IDiagnosticHandler diagnostics, string file)
+        {
+            const string classesPrefix = "classes/";
+            const int headerLength = 4;
+
+            try
+            {
+                using var input = File.OpenRead(file);
+                if (input.Length <= headerLength || input.ReadByte() != 'J' || input.ReadByte() != 'M' || input.ReadByte() != 1 || input.ReadByte() != 0)
+                    throw new InvalidDataException("Expected a JMOD version 1.0 header followed by a ZIP archive.");
+
+                // JMOD ZIP offsets are relative to the byte after the header.
+                using var mapping = MemoryMappedFile.CreateFromFile(input, null, 0, MemoryMappedFileAccess.Read, HandleInheritability.None, leaveOpen: true);
+                using var payload = mapping.CreateViewStream(headerLength, input.Length - headerLength, MemoryMappedFileAccess.Read);
+                using var archive = new ZipArchive(payload, ZipArchiveMode.Read);
+                if (archive.GetEntry(classesPrefix + "module-info.class") == null)
+                    throw new InvalidDataException("The JMOD has no classes/module-info.class entry.");
+
+                var jar = options.GetJar(file);
+                foreach (var entry in archive.Entries)
+                {
+                    if (!entry.FullName.StartsWith(classesPrefix, StringComparison.Ordinal) || entry.Name.Length == 0)
+                        continue;
+
+                    var name = entry.FullName.Substring(classesPrefix.Length);
+                    var data = ReadFromZip(entry);
+                    if (name == "module-info.class" || !IsExcludedOrStubLegacy(context, compiler, options, diagnostics, entry.Name, data))
+                        jar.Add(name, data);
+                }
+            }
+            catch (Exception e) when (e is IOException or InvalidDataException)
+            {
+                throw new FatalCompilerErrorException(DiagnosticEvent.ErrorReadingFile(file, e.Message));
+            }
+        }
+
         void ProcessFile(RuntimeContext context, StaticCompiler compiler, ImportState options, IDiagnosticHandler diagnostics, DirectoryInfo baseDir, string file)
         {
             var fileInfo = GetFileInfo(file);
-            if (fileInfo.Extension.Equals(".jar", StringComparison.OrdinalIgnoreCase) || fileInfo.Extension.Equals(".zip", StringComparison.OrdinalIgnoreCase))
+            if (options.bootstrap && fileInfo.Extension.Equals(".jmod", StringComparison.OrdinalIgnoreCase))
+            {
+                ProcessJmodFile(context, compiler, options, diagnostics, file);
+            }
+            else if (fileInfo.Extension.Equals(".jar", StringComparison.OrdinalIgnoreCase) || fileInfo.Extension.Equals(".zip", StringComparison.OrdinalIgnoreCase))
             {
                 ProcessZipFile(context, compiler, options, diagnostics, file, null);
             }

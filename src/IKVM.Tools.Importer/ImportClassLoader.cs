@@ -2626,6 +2626,10 @@ namespace IKVM.Tools.Importer
                 foreach (Jar.Item item in jar)
                 {
                     string name = item.Name;
+                    // A JMOD descriptor is module metadata. Preserve it as a resource.
+                    if (name == "module-info.class" && options.bootstrap && jar.Name.EndsWith(".jmod", StringComparison.OrdinalIgnoreCase))
+                        continue;
+
                     if (name.EndsWith(".class", StringComparison.Ordinal)
                         && name.Length > 6
                         && name.IndexOf('.') == name.Length - 6)
