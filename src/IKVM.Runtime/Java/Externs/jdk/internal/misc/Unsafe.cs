@@ -57,6 +57,9 @@ namespace IKVM.Java.Externs.jdk.@internal.misc
         public static bool compareAndSetObject(object self, object target, long offset, object expected, object value) =>
             LegacyUnsafe.compareAndSwapObject(self, target, offset, expected, value);
 
+        public static int getIntVolatile(object self, object target, long offset) =>
+            LegacyUnsafe.getIntVolatile(self, target, offset);
+
         public static object getObjectVolatile(object self, object target, long offset) =>
             LegacyUnsafe.getObjectVolatile(self, target, offset);
 

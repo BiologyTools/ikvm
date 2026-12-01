@@ -1,0 +1,19 @@
+diff --git a/Thread.java b/Thread.java
+--- a/Thread.java
++++ b/Thread.java
+@@ -870,6 +870,15 @@
+                   long stackSize) {
+         init(group, target, name, stackSize);
+     }
++
++    /**
++     * Creates a thread and controls whether it receives inheritable thread-local values.
++     * @since 9
++     */
++    public Thread(ThreadGroup group, Runnable target, String name,
++                  long stackSize, boolean inheritThreadLocals) {
++        init(group, target, name, stackSize, null, inheritThreadLocals);
++    }
+
+     /**
+      * Causes this thread to begin execution; the Java Virtual Machine

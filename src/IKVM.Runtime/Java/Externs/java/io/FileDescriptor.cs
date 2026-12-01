@@ -90,6 +90,11 @@ namespace IKVM.Java.Externs.java.io
         }
 
         /// <summary>
+        /// Maps a Java 11 standard descriptor to its Windows handle.
+        /// </summary>
+        public static long getHandle(int fd) => RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? GetWindowsStandardHandle(fd) : -1;
+
+        /// <summary>
         /// Implements the native method 'setHandle'.
         /// </summary>
         /// <param name="self"></param>
@@ -125,18 +130,19 @@ namespace IKVM.Java.Externs.java.io
         /// <returns></returns>
         static long GetStandardHandle(int fd)
         {
-            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-            {
-                if (fd == 0)
-                    return (long)GetStdHandle(-10);
-                else if (fd == 1)
-                    return (long)GetStdHandle(-11);
-                else if (fd == 2)
-                    return (long)GetStdHandle(-12);
-            }
+            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows) && fd is >= 0 and <= 2)
+                return GetWindowsStandardHandle(fd);
 
             return fd;
         }
+
+        static long GetWindowsStandardHandle(int fd) => fd switch
+        {
+            0 => (long)GetStdHandle(-10),
+            1 => (long)GetStdHandle(-11),
+            2 => (long)GetStdHandle(-12),
+            _ => -1,
+        };
 
     }
 }

@@ -1,0 +1,34 @@
+<class xmlns="http://ikvm.net/schemas/mapxml">
+    <!-- A CLR string stores UTF-16 code units. Use OpenJDK's non-compact path. -->
+    <field name="COMPACT_STRINGS" sig="Z" modifiers="static final" />
+    <constructor sig="([BB)V" modifiers="">
+        <redirect class="java.lang.StringInterop" name="fromBytes" sig="([BB)Ljava.lang.String;" />
+    </constructor>
+    <method name="coder" sig="()B" modifiers="">
+        <body>
+            <ldc_i4_1 />
+            <ret />
+        </body>
+    </method>
+    <method name="value" sig="()[B" modifiers="">
+        <redirect class="java.lang.StringInterop" sig="(Ljava.lang.String;)[B" />
+    </method>
+    <method name="getBytes" sig="([BIB)V" modifiers="">
+        <redirect class="java.lang.StringInterop" sig="(Ljava.lang.String;[BIB)V" />
+    </method>
+    <method name="checkIndex" sig="(II)V" modifiers="static">
+        <redirect class="java.lang.StringInterop" />
+    </method>
+    <method name="checkOffset" sig="(II)V" modifiers="static">
+        <redirect class="java.lang.StringInterop" />
+    </method>
+    <method name="checkBoundsOffCount" sig="(III)V" modifiers="static">
+        <redirect class="java.lang.StringInterop" />
+    </method>
+    <method name="checkBoundsBeginEnd" sig="(III)V" modifiers="static">
+        <redirect class="java.lang.StringInterop" />
+    </method>
+    <method name="isBlank" sig="()Z" modifiers="public">
+        <redirect class="java.lang.StringInterop" sig="(Ljava.lang.String;)Z" />
+    </method>
+</class>

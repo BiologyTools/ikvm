@@ -1,6 +1,7 @@
 ﻿using System;
 using System.IO;
 using System.Net.Sockets;
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -69,15 +70,19 @@ namespace IKVM.Runtime.Accessors.Java.Io
         /// </summary>
         public void SetStream(object self, Stream value) => GetField(ref stream, nameof(stream)).SetValue(self, value);
 
+        // The Windows OpenJDK 11 descriptor uses its native handle field for file I/O.
+        FieldAccessor<object, long> Ptr => ptr ?? GetField(ref ptr,
+            Type.GetField(nameof(ptr), BindingFlags.Instance | BindingFlags.NonPublic) != null ? nameof(ptr) : nameof(handle));
+
         /// <summary>
         /// Gets the value for the 'ptr' field.
         /// </summary>
-        public long GetPtr(object self) => GetField(ref ptr, nameof(ptr)).GetValue(self);
+        public long GetPtr(object self) => Ptr.GetValue(self);
 
         /// <summary>
         /// Sets the value for the 'ptr' field.
         /// </summary>
-        public void SetPtr(object self, long value) => GetField(ref ptr, nameof(ptr)).SetValue(self, value);
+        public void SetPtr(object self, long value) => Ptr.SetValue(self, value);
 
         /// <summary>
         /// Gets the value for the 'fd' property.

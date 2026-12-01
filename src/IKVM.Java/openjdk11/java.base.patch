@@ -1,30 +1,40 @@
 diff --git a/java/lang/Class.java b/java/lang/Class.java
 --- a/java/lang/Class.java
 +++ b/java/lang/Class.java
-@@ -168,11 +168,41 @@ public final class Class<T> implements java.io.Serializable,
+@@ -168,13 +168,42 @@ public final class Class<T> implements java.io.Serializable,
       * This constructor is not used and prevents the default constructor being
       * generated.
       */
 -    private Class(ClassLoader loader, Class<?> arrayComponentType) {
+-        // Initialize final field for classLoader.  The initialization value of non-null
+-        // prevents future JIT optimizations from assuming this final field is null.
+-        classLoader = loader;
+-        componentType = arrayComponentType;
++    // IKVM assigns protection domains and signers as it loads classes.
++    @cli.IKVM.Attributes.HideFromJavaAttribute.Annotation
++    java.security.ProtectionDomain pd;
++    @cli.IKVM.Attributes.HideFromJavaAttribute.Annotation
++    Object[] signers;
++
 +    // IKVM stores the CLR type of the class literal alongside the Java fields.
 +    @cli.IKVM.Attributes.HideFromJavaAttribute.Annotation
 +    final cli.System.Type type;
 +
 +    @cli.IKVM.Attributes.HideFromJavaAttribute.Annotation
 +    Class(cli.System.Type type) {
-+        this(null, type);
++        this.type = type;
 +    }
 +
-+    private Class(ClassLoader loader) {
-+        this(loader, null);
++    private Class(ClassLoader ignored) {
++        this((cli.System.Type) null);
 +    }
 +
 +    @cli.System.Runtime.CompilerServices.SpecialNameAttribute.Annotation
 +    @cli.IKVM.Attributes.HideFromJavaAttribute.Annotation
 +    public static Class op_Implicit(cli.System.Type type) {
 +        return ikvm.runtime.Util.getFriendlyClassFromType(type);
-+    }
-+
+     }
+
 +    @cli.IKVM.Attributes.HideFromJavaAttribute.Annotation
 +    @cli.System.Security.SecurityCriticalAttribute.Annotation
 +    public void GetObjectData(cli.System.Runtime.Serialization.SerializationInfo info,
@@ -36,16 +46,48 @@ diff --git a/java/lang/Class.java b/java/lang/Class.java
 +
 +    private native String getSigName();
 +
-+    private Class(ClassLoader loader, cli.System.Type type) {
-+        this.type = type;
-         // Initialize final field for classLoader.  The initialization value of non-null
-         // prevents future JIT optimizations from assuming this final field is null.
-         classLoader = loader;
--        componentType = arrayComponentType;
+     /**
+      * Converts the object to a string. The string representation is the
+      * string "class" or "interface", followed by a space, and then by the
+@@ -794,9 +823,14 @@ public final class Class<T> implements java.io.Serializable,
      }
 
+     // Cache the name to reduce the number of calls into the VM.
+-    // This field would be set by VM itself during initClassName call.
+     private transient String name;
+-    private native String initClassName();
++
++    private native String getName0();
++
++    private String initClassName() {
++        name = getName0();
++        return name;
++    }
+
      /**
-@@ -1148,16 +1178,7 @@ public final class Class<T> implements java.io.Serializable,
+      * Returns the class loader for the class.  Some implementations may use
+@@ -833,7 +867,7 @@ public final class Class<T> implements java.io.Serializable,
+     }
+
+     // Package-private to allow ClassLoader access
+-    ClassLoader getClassLoader0() { return classLoader; }
++    native ClassLoader getClassLoader0();
+
+     /**
+      * Returns the module that this class or interface is a member of.
+@@ -859,11 +893,6 @@ public final class Class<T> implements java.io.Serializable,
+     // set by VM
+     private transient Module module;
+
+-    // Initialized in JVM not by private constructor
+-    // This field is filtered from reflection access, i.e. getDeclaredField
+-    // will throw NoSuchFieldException
+-    private final ClassLoader classLoader;
+-
+     /**
+      * Returns an array of {@code TypeVariable} objects that represent the
+      * type variables declared by the generic declaration represented by this
+@@ -1148,16 +1177,7 @@ public final class Class<T> implements java.io.Serializable,
       * @see     java.lang.reflect.Array
       * @since 1.1
       */
@@ -244,3 +286,90 @@ diff --git a/java/security/AccessController.java b/java/security/AccessControlle
 
 
      /**
+diff --git a/java/io/FileDescriptor.java b/java/io/FileDescriptor.java
+--- a/java/io/FileDescriptor.java
++++ b/java/io/FileDescriptor.java
+@@ -51,6 +51,10 @@ public final class FileDescriptor {
+
+     private long handle;
+
++    // IKVM uses a managed stream for descriptors backed by its virtual filesystem.
++    @cli.IKVM.Attributes.HideFromJavaAttribute.Annotation
++    private volatile cli.System.IO.Stream stream;
++
+     private Closeable parent;
+     private List<Closeable> otherParents;
+     private boolean closed;
+@@ -130,14 +134,12 @@ public final class FileDescriptor {
+
+     /**
+      * Used for standard input, output, and error only.
+-     * For Windows the corresponding handle is initialized.
+-     * For Unix the append mode is cached.
++     * Initialize the Windows handle. The append flag defaults to false on Windows.
+      * @param fd the raw fd number (0, 1, 2)
+      */
+     private FileDescriptor(int fd) {
+         this.fd = fd;
+         this.handle = getHandle(fd);
+-        this.append = getAppend(fd);
+     }
+
+     /**
+@@ -215,11 +217,6 @@ public final class FileDescriptor {
+      */
+     private static native long getHandle(int d);
+
+-    /**
+-     * Returns true, if the file was opened for appending.
+-     */
+-    private static native boolean getAppend(int fd);
+-
+     /**
+      * Set the fd.
+      * Used on Unix and for sockets on Windows and Unix.
+diff --git a/java/lang/System.java b/java/lang/System.java
+--- a/java/lang/System.java
++++ b/java/lang/System.java
+@@ -113,7 +113,13 @@ public final class System {
+      * corresponds to keyboard input or another input source specified by
+      * the host environment or user.
+      */
++    @ikvm.lang.Property(get = "get_in")
+     public static final InputStream in = null;
++    private static InputStream _in;
++
++    private static InputStream get_in() {
++        return _in;
++    }
+
+     /**
+      * The "standard" output stream. This stream is already
+@@ -140,7 +146,13 @@ public final class System {
+      * @see     java.io.PrintStream#println(java.lang.Object)
+      * @see     java.io.PrintStream#println(java.lang.String)
+      */
++    @ikvm.lang.Property(get = "get_out")
+     public static final PrintStream out = null;
++    private static PrintStream _out;
++
++    private static PrintStream get_out() {
++        return _out;
++    }
+
+     /**
+      * The "standard" error output stream. This stream is already
+@@ -154,7 +166,13 @@ public final class System {
+      * variable {@code out}, has been redirected to a file or other
+      * destination that is typically not continuously monitored.
+      */
++    @ikvm.lang.Property(get = "get_err")
+     public static final PrintStream err = null;
++    private static PrintStream _err;
++
++    private static PrintStream get_err() {
++        return _err;
++    }
+
+     /* The security manager for the system.
+      */
