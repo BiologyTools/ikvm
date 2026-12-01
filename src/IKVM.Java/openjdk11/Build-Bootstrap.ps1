@@ -25,7 +25,7 @@ $work = (New-Item -ItemType Directory (Join-Path $output ([Guid]::NewGuid().ToSt
 $sources = (New-Item -ItemType Directory "$work/sources").FullName
 $overlays = (New-Item -ItemType Directory "$work/classes").FullName
 
-$files = @('java/lang/Class.java', 'java/lang/ClassLoader.java')
+$files = @('java/lang/Class.java', 'java/lang/ClassLoader.java', 'java/security/AccessController.java')
 $sourceArchive = [IO.Compression.ZipFile]::OpenRead((Join-Path $jdk 'lib/src.zip'))
 try {
     foreach ($file in $files) {
@@ -49,7 +49,7 @@ try {
     $env:GIT_CEILING_DIRECTORIES = $previousCeiling
 }
 
-foreach ($file in 'ikvm/runtime/Util.class', 'ikvm/lang/Internal.class', 'java/lang/ClassSerializationProxy.class') {
+foreach ($file in 'ikvm/runtime/Util.class', 'ikvm/lang/Internal.class', 'ikvm/internal/CallerID.class', 'java/lang/ClassSerializationProxy.class') {
     $target = Join-Path $sources $file
     $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target))
     Copy-Item -LiteralPath (Join-Path $legacyClasses $file) -Destination $target
@@ -61,9 +61,10 @@ $bootClasspath = [Array]::IndexOf($response, '-bootclasspath')
 if ($bootClasspath -lt 0 -or $bootClasspath + 1 -ge $response.Count) {
     throw "The javac response file does not specify a boot class path: $responseFile."
 }
+$requiredStubs = @('IKVM.Runtime.jar', 'System.Runtime.jar', 'System.Diagnostics.StackTrace.jar')
 $stubs = @($response[$bootClasspath + 1].Trim('"').Split([IO.Path]::PathSeparator) |
-    Where-Object { (Split-Path $_ -Leaf) -in 'IKVM.Runtime.jar', 'System.Runtime.jar' })
-if ($stubs.Count -ne 2) { throw "The javac response file does not identify both required stub JARs." }
+    Where-Object { (Split-Path $_ -Leaf) -in $requiredStubs })
+if ($stubs.Count -ne $requiredStubs.Count) { throw "The javac response file does not identify the required stub JARs." }
 foreach ($stub in $stubs) { $null = Get-Item -LiteralPath $stub }
 
 $modulePath = (@($sources) + $stubs) -join [IO.Path]::PathSeparator

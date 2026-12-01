@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Reflection;
 
 namespace IKVM.Runtime.Accessors.Java.Lang
 {
@@ -18,6 +19,9 @@ namespace IKVM.Runtime.Accessors.Java.Lang
         FieldAccessor<object> _out;
         FieldAccessor<object> _err;
         MethodAccessor<Action> initializeSystemClass;
+        MethodAccessor<Action> initPhase1;
+        MethodAccessor<Func<bool, bool, int>> initPhase2;
+        MethodAccessor<Action> initPhase3;
         MethodAccessor<Func<string, string>> getProperty;
         MethodAccessor<Func<string, string, string>> setProperty;
         MethodAccessor<Func<object>> getSecurityManager;
@@ -59,10 +63,29 @@ namespace IKVM.Runtime.Accessors.Java.Lang
         public void SetErr(object value) => GetField(ref _err, nameof(_err)).SetValue(value);
 
         /// <summary>
-        /// Sets the value of the 'initializeSystemClass' field.
+        /// Determines whether the base library uses Java 11's phased system initialization.
         /// </summary>
-        /// <returns></returns>
+        public bool HasPhasedInitialization => Type.GetMethod(nameof(initPhase1), BindingFlags.Static | BindingFlags.NonPublic, null, Array.Empty<Type>(), null) != null;
+
+        /// <summary>
+        /// Invokes the Java 8 system initialization hook.
+        /// </summary>
         public void InvokeInitializeSystemClass() => GetMethod(ref initializeSystemClass, nameof(initializeSystemClass), typeof(void)).Invoker();
+
+        /// <summary>
+        /// Initializes Java 11 system properties and standard streams.
+        /// </summary>
+        public void InvokeInitPhase1() => GetMethod(ref initPhase1, nameof(initPhase1), typeof(void)).Invoker();
+
+        /// <summary>
+        /// Initializes the Java 11 boot module layer.
+        /// </summary>
+        public int InvokeInitPhase2() => GetMethod(ref initPhase2, nameof(initPhase2), typeof(int), typeof(bool), typeof(bool)).Invoker(true, true);
+
+        /// <summary>
+        /// Initializes the Java 11 security manager and application class loader.
+        /// </summary>
+        public void InvokeInitPhase3() => GetMethod(ref initPhase3, nameof(initPhase3), typeof(void)).Invoker();
 
         /// <summary>
         /// Sets the value of the 'getProperty' field.

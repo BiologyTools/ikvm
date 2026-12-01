@@ -63,3 +63,165 @@ diff --git a/java/lang/ClassLoader.java b/java/lang/ClassLoader.java
      /**
       * Encapsulates the set of parallel capable loader types.
       */
+diff --git a/java/security/AccessController.java b/java/security/AccessController.java
+--- a/java/security/AccessController.java
++++ b/java/security/AccessController.java
+@@ -26,6 +26,7 @@
+ package java.security;
+
+ import sun.security.util.Debug;
++import ikvm.internal.CallerID;
+ import jdk.internal.reflect.CallerSensitive;
+ import jdk.internal.reflect.Reflection;
+
+@@ -264,6 +265,82 @@ import jdk.internal.reflect.Reflection;
+
+ public final class AccessController {
+
++    @cli.System.ThreadStaticAttribute.Annotation
++    private static PrivilegedElement privileged_stack_top;
++
++    @ikvm.lang.Internal
++    public static final class LazyContext {
++        LazyContext parent;
++        CallerID callerID;
++        AccessControlContext context;
++        final cli.System.Diagnostics.StackTrace stackTrace = new cli.System.Diagnostics.StackTrace(1);
++    }
++
++    @ikvm.lang.Internal
++    public static Object getLazyContext(Object parent) {
++        if (!(parent instanceof LazyContext)) {
++            return getContext();
++        }
++        LazyContext context = new LazyContext();
++        context.parent = (LazyContext) parent;
++        PrivilegedElement privileged = privileged_stack_top;
++        if (privileged != null) {
++            context.callerID = privileged.callerID;
++            context.context = privileged.context;
++        }
++        return context;
++    }
++
++    private static final class PrivilegedElement {
++        CallerID callerID;
++        AccessControlContext context;
++    }
++
++    private static native ProtectionDomain getCallerProtectionDomain(CallerID callerID);
++
++    // Keep this frame visible to IKVM's protection domain stack walk.
++    @cli.System.Runtime.CompilerServices.MethodImplAttribute.Annotation(
++            value = cli.System.Runtime.CompilerServices.MethodImplOptions.__Enum.NoInlining)
++    @SuppressWarnings("unchecked")
++    private static <T> T doPrivileged(Object action, AccessControlContext context, CallerID callerID) {
++        if (action == null) {
++            throw new NullPointerException("Null action");
++        }
++        if (callerID == null) {
++            throw new InternalError("Missing caller identity for doPrivileged");
++        }
++        if (context != null && !context.isAuthorized() && System.getSecurityManager() != null) {
++            ProtectionDomain domain = getCallerProtectionDomain(callerID);
++            if (domain != null && !domain.impliesCreateAccessControlContext()) {
++                context = getInnocuousAcc();
++            }
++        }
++
++        PrivilegedElement previous = privileged_stack_top;
++        PrivilegedElement privileged = new PrivilegedElement();
++        privileged.callerID = callerID;
++        privileged.context = context;
++        privileged_stack_top = privileged;
++        try {
++            if (action instanceof PrivilegedAction) {
++                return (T) ((PrivilegedAction<?>) action).run();
++            }
++            return (T) ((PrivilegedExceptionAction<?>) action).run();
++        } catch (RuntimeException exception) {
++            throw exception;
++        } catch (Exception exception) {
++            throw AccessController.<RuntimeException>rethrow(new PrivilegedActionException(exception));
++        } finally {
++            privileged_stack_top = previous;
++        }
++    }
++
++    @SuppressWarnings("unchecked")
++    private static <T extends Throwable> RuntimeException rethrow(Throwable exception) throws T {
++        throw (T) exception;
++    }
++
++
+     /**
+      * Don't allow anyone to instantiate an AccessController
+      */
+@@ -296,7 +373,9 @@ public final class AccessController {
+      */
+
+     @CallerSensitive
+-    public static native <T> T doPrivileged(PrivilegedAction<T> action);
++    public static <T> T doPrivileged(PrivilegedAction<T> action) {
++        return doPrivileged(action, null, CallerID.getCallerID());
++    }
+
+     /**
+      * Performs the specified {@code PrivilegedAction} with privileges
+@@ -369,8 +448,10 @@ public final class AccessController {
+      * @see #doPrivileged(PrivilegedExceptionAction,AccessControlContext)
+      */
+     @CallerSensitive
+-    public static native <T> T doPrivileged(PrivilegedAction<T> action,
+-                                            AccessControlContext context);
++    public static <T> T doPrivileged(PrivilegedAction<T> action,
++                                            AccessControlContext context) {
++        return doPrivileged(action, context, CallerID.getCallerID());
++    }
+
+
+     /**
+@@ -525,9 +606,10 @@ public final class AccessController {
+      * @see java.security.DomainCombiner
+      */
+     @CallerSensitive
+-    public static native <T> T
+-        doPrivileged(PrivilegedExceptionAction<T> action)
+-        throws PrivilegedActionException;
++    public static <T> T doPrivileged(PrivilegedExceptionAction<T> action)
++        throws PrivilegedActionException {
++        return doPrivileged(action, null, CallerID.getCallerID());
++    }
+
+
+     /**
+@@ -660,10 +742,11 @@ public final class AccessController {
+      * @see #doPrivileged(PrivilegedAction,AccessControlContext)
+      */
+     @CallerSensitive
+-    public static native <T> T
+-        doPrivileged(PrivilegedExceptionAction<T> action,
++    public static <T> T doPrivileged(PrivilegedExceptionAction<T> action,
+                      AccessControlContext context)
+-        throws PrivilegedActionException;
++        throws PrivilegedActionException {
++        return doPrivileged(action, context, CallerID.getCallerID());
++    }
+
+
+     /**
+@@ -806,7 +889,13 @@ public final class AccessController {
+      *         null if there was only privileged system code.
+      */
+
+-    private static native AccessControlContext getStackAccessControlContext();
++    private static AccessControlContext getStackAccessControlContext() {
++        PrivilegedElement privileged = privileged_stack_top;
++        return getStackAccessControlContext(privileged == null ? null : privileged.context,
++                                            privileged == null ? null : privileged.callerID);
++    }
++
++    private static native AccessControlContext getStackAccessControlContext(AccessControlContext context, CallerID callerID);
+
+
+     /**

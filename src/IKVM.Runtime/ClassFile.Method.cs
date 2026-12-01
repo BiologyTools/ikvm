@@ -128,6 +128,7 @@ namespace IKVM.Runtime
                                     {
 #if IMPORTER
                                         case "Lsun/reflect/CallerSensitive;":
+                                        case "Ljdk/internal/reflect/CallerSensitive;" when classFile.MajorVersion >= 55:
                                             flags |= FLAG_CALLERSENSITIVE;
                                             break;
 #endif

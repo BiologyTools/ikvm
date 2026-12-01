@@ -62,8 +62,12 @@ namespace IKVM.Runtime
                         // the VM preresolves methods to these classes
                         RuntimeHelpers.RunClassConstructor(typeof(java.lang.reflect.Method).TypeHandle);
 
-                        // ensure the System class is initialized
-                        Internal.SystemAccessor.InvokeInitializeSystemClass();
+                        var system = Internal.SystemAccessor;
+                        var phasedInitialization = system.HasPhasedInitialization;
+                        if (phasedInitialization)
+                            system.InvokeInitPhase1();
+                        else
+                            system.InvokeInitializeSystemClass();
 
                         // should be done before System, but that fails for now
                         RuntimeHelpers.RunClassConstructor(typeof(java.lang.@ref.Finalizer).TypeHandle);
@@ -78,13 +82,26 @@ namespace IKVM.Runtime
                         RuntimeHelpers.RunClassConstructor(typeof(java.lang.IllegalMonitorStateException).TypeHandle);
                         RuntimeHelpers.RunClassConstructor(typeof(java.lang.IllegalArgumentException).TypeHandle);
 
-                        // the static initializer of java.lang.Compiler tries to read property "java.compiler" and read & write property "java.vm.info"
-                        RuntimeHelpers.RunClassConstructor(typeof(java.lang.Compiler).TypeHandle);
+                        if (!phasedInitialization)
+                        {
+                            // The Java 8 static initializer reads "java.compiler" and reads and writes "java.vm.info".
+                            RuntimeHelpers.RunClassConstructor(typeof(java.lang.Compiler).TypeHandle);
+                        }
 
                         // initialize some JSR292 core classes to avoid deadlock during class loading
                         RuntimeHelpers.RunClassConstructor(typeof(java.lang.invoke.MemberName).TypeHandle);
                         RuntimeHelpers.RunClassConstructor(typeof(java.lang.invoke.MethodHandle).TypeHandle);
                         RuntimeHelpers.RunClassConstructor(typeof(java.lang.invoke.MethodHandleNatives).TypeHandle);
+
+                        if (phasedInitialization)
+                        {
+                            // Boot-layer initialization uses method handles and runs before the system loader is installed.
+                            var result = system.InvokeInitPhase2();
+                            if (result != 0)
+                                throw new InternalException($"Java module boot layer initialization failed with status {result}.");
+
+                            system.InvokeInitPhase3();
+                        }
                     }
                 }
             }

@@ -591,17 +591,18 @@ namespace IKVM.Runtime
         {
 #if FIRST_PASS
             return false;
-#elif IMPORTER || EXPORTER
-            foreach (CustomAttributeData cad in mb.GetCustomAttributesData())
-            {
-                if (cad.AttributeType.FullName == "sun.reflect.CallerSensitiveAttribute")
-                {
-                    return true;
-                }
-            }
-            return false;
 #else
-            return mb.IsDefined(typeof(global::sun.reflect.CallerSensitiveAttribute), false);
+            foreach (CustomAttributeData attribute in mb.GetCustomAttributesData())
+            {
+#if !IMPORTER && !EXPORTER
+                if (attribute.AttributeType.Assembly != typeof(global::ikvm.@internal.CallerID).Assembly)
+                    continue;
+#endif
+                if (attribute.AttributeType.FullName is "sun.reflect.CallerSensitiveAttribute" or "jdk.internal.reflect.CallerSensitiveAttribute")
+                    return true;
+            }
+
+            return false;
 #endif
         }
 

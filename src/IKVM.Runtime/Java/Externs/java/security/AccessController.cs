@@ -34,6 +34,19 @@ namespace IKVM.Java.Externs.java.security
     {
 
         /// <summary>
+        /// Gets the captured caller's protection domain for the Java 11 privilege boundary.
+        /// </summary>
+        public static global::java.security.ProtectionDomain getCallerProtectionDomain(global::ikvm.@internal.CallerID callerID)
+        {
+#if FIRST_PASS
+            throw new NotImplementedException();
+#else
+            var caller = callerID.getCallerClass();
+            return caller == null ? null : IKVM.Java.Externs.java.lang.Class.getProtectionDomain0(caller);
+#endif
+        }
+
+        /// <summary>
         /// Implements the native method 'getStackAccessControlContext'.
         /// </summary>
         /// <param name="context"></param>
