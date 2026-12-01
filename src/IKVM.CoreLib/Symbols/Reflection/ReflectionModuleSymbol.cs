@@ -1,10 +1,8 @@
-﻿using System;
+using System;
+using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Diagnostics;
-using System.Linq;
 using System.Reflection;
-using System.Reflection.Metadata.Ecma335;
-using System.Threading;
 
 namespace IKVM.CoreLib.Symbols.Reflection
 {
@@ -31,9 +29,7 @@ namespace IKVM.CoreLib.Symbols.Reflection
 
         readonly Module _underlyingModule;
 
-        Type[]? _typesSource;
-        int _typesBaseRow;
-        ReflectionTypeSymbol?[]? _types;
+        readonly ConcurrentDictionary<Type, ReflectionTypeSymbol> _types = new();
 
         /// <summary>
         /// Initializes a new instance.
@@ -57,7 +53,6 @@ namespace IKVM.CoreLib.Symbols.Reflection
         /// </summary>
         /// <param name="type"></param>
         /// <returns></returns>
-        /// <exception cref="IndexOutOfRangeException"></exception>
         internal ReflectionTypeSymbol GetOrCreateTypeSymbol(Type type)
         {
             if (type is null)
@@ -69,42 +64,8 @@ namespace IKVM.CoreLib.Symbols.Reflection
             if (IsTypeDefinition(type) == false)
                 return GetOrCreateTypeSymbolForSpecification(type);
 
-            // look up handle and row
-            var hnd = MetadataTokens.TypeDefinitionHandle(type.MetadataToken);
-            var row = MetadataTokens.GetRowNumber(hnd);
-
-            // initialize source table
-            if (_typesSource == null)
-            {
-                Interlocked.CompareExchange(ref _typesSource, _underlyingModule.GetTypes().OrderBy(i => i.MetadataToken).ToArray(), null);
-                _typesBaseRow = _typesSource.Length != 0 ? MetadataTokens.GetRowNumber(MetadataTokens.MethodDefinitionHandle(_typesSource[0].MetadataToken)) : 0;
-            }
-
-            // initialize cache table
-            if (_types == null)
-                Interlocked.CompareExchange(ref _types, new ReflectionTypeSymbol?[_typesSource.Length], null);
-
-            // index of current record is specified row - base
-            var idx = row - _typesBaseRow;
-            if (idx < 0)
-                throw new Exception();
-
-            Debug.Assert(idx >= 0);
-            Debug.Assert(idx < _typesSource.Length);
-
-            // check that our type list is long enough to contain the entire table
-            if (_types.Length < idx)
-                throw new IndexOutOfRangeException();
-
-            // if not yet created, create, allow multiple instances, but only one is eventually inserted
-            if (_types[idx] == null)
-                Interlocked.CompareExchange(ref _types[idx], new ReflectionTypeSymbol(Context, this, type), null);
-
-            // this should never happen
-            if (_types[idx] is not ReflectionTypeSymbol sym)
-                throw new InvalidOperationException();
-
-            return sym;
+            // Resolve one type without loading unrelated definitions from the module.
+            return _types.GetOrAdd(type, definition => new ReflectionTypeSymbol(Context, this, definition));
         }
 
         /// <summary>

@@ -1,0 +1,65 @@
+diff --git a/java/lang/Class.java b/java/lang/Class.java
+--- a/java/lang/Class.java
++++ b/java/lang/Class.java
+@@ -168,7 +168,42 @@ public final class Class<T> implements java.io.Serializable,
+      * This constructor is not used and prevents the default constructor being
+      * generated.
+      */
++    // IKVM stores the CLR type of the class literal alongside the Java fields.
++    @cli.IKVM.Attributes.HideFromJavaAttribute.Annotation
++    final cli.System.Type type;
++
++    @cli.IKVM.Attributes.HideFromJavaAttribute.Annotation
++    Class(cli.System.Type type) {
++        this(null, null, type);
++    }
++
++    private Class(ClassLoader loader) {
++        this(loader, null, null);
++    }
++
++    @cli.System.Runtime.CompilerServices.SpecialNameAttribute.Annotation
++    @cli.IKVM.Attributes.HideFromJavaAttribute.Annotation
++    public static Class op_Implicit(cli.System.Type type) {
++        return ikvm.runtime.Util.getFriendlyClassFromType(type);
++    }
++
++    @cli.IKVM.Attributes.HideFromJavaAttribute.Annotation
++    @cli.System.Security.SecurityCriticalAttribute.Annotation
++    public void GetObjectData(cli.System.Runtime.Serialization.SerializationInfo info,
++                              cli.System.Runtime.Serialization.StreamingContext context) {
++        info.AddValue("type", type);
++        info.AddValue("sig", type == null ? getSigName() : null);
++        info.SetType(ikvm.runtime.Util.getInstanceTypeFromClass(ClassSerializationProxy.class));
++    }
++
++    private native String getSigName();
++
+     private Class(ClassLoader loader, Class<?> arrayComponentType) {
++        this(loader, arrayComponentType, null);
++    }
++
++    private Class(ClassLoader loader, Class<?> arrayComponentType, cli.System.Type type) {
++        this.type = type;
+         // Initialize final field for classLoader.  The initialization value of non-null
+         // prevents future JIT optimizations from assuming this final field is null.
+         classLoader = loader;
+diff --git a/java/lang/ClassLoader.java b/java/lang/ClassLoader.java
+--- a/java/lang/ClassLoader.java
++++ b/java/lang/ClassLoader.java
+@@ -251,6 +251,15 @@ public abstract class ClassLoader {
+     // a string for exception message printing
+     private final String nameAndId;
+
++    // The IKVM Thread and CallerID classes use this sentinel for deferred loader lookup.
++    @ikvm.lang.Internal
++    public static final ClassLoader DUMMY = new ClassLoader(false) {};
++
++    // IKVM's remap bypasses field initialization for the sentinel.
++    ClassLoader(boolean ignored) {
++        this(null, null, null);
++    }
++
+     /**
+      * Encapsulates the set of parallel capable loader types.
+      */

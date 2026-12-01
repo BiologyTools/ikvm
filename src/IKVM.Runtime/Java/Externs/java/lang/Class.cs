@@ -45,6 +45,13 @@ namespace IKVM.Java.Externs.java.lang
 #endif
 
         /// <summary>
+        /// Implements the OpenJDK registration hook. IKVM binds the native methods when importing the class library.
+        /// </summary>
+        public static void registerNatives()
+        {
+        }
+
+        /// <summary>
         /// Implements the native method 'forName0'.
         /// </summary>
         /// <param name="name"></param>
