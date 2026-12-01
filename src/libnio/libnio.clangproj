@@ -6,10 +6,29 @@
         <OutputType>dll</OutputType>
         <LanguageStandard>c99</LanguageStandard>
     </PropertyGroup>
+    <PropertyGroup Condition=" '$(OpenJdk11WindowsNioBuildDirectory)' != '' ">
+        <IntermediateOutputPath>$(OpenJdk11WindowsNioBuildDirectory)\obj\</IntermediateOutputPath>
+        <OutputPath>$(OpenJdk11WindowsNioBuildDirectory)\bin\</OutputPath>
+        <_OpenJdk11WindowsNioRoot>$(OpenJdk11SourceDirectory)\src\java.base\windows\native\libnio</_OpenJdk11WindowsNioRoot>
+    </PropertyGroup>
+    <ItemGroup Condition=" '$(OpenJdk11WindowsNioBuildDirectory)' != '' ">
+        <IncludeDirectories Include="$(OpenJdk11WindowsNioBuildDirectory)\headers" />
+        <_OpenJdk11WindowsNioSource Include="$(_OpenJdk11WindowsNioRoot)\fs\WindowsNativeDispatcher.c" />
+        <_OpenJdk11WindowsNioSource Include="$(_OpenJdk11WindowsNioRoot)\ch\FileChannelImpl.c;$(_OpenJdk11WindowsNioRoot)\ch\FileDispatcherImpl.c;$(_OpenJdk11WindowsNioRoot)\ch\FileKey.c;$(_OpenJdk11WindowsNioRoot)\ch\IOUtil.c" />
+        <Compile Include="@(_OpenJdk11WindowsNioSource)" />
+    </ItemGroup>
     <ItemGroup>
         <ProjectReference Include="..\libjvm\libjvm.clangproj" />
         <ProjectReference Include="..\libiava\libiava.clangproj" />
         <ProjectReference Include="..\libnet\libnet.clangproj" />
+    </ItemGroup>
+    <ItemGroup Condition=" '$(OpenJdk11WindowsNioBuildDirectory)' != '' ">
+        <ProjectReference Remove="..\IKVM.Java.runtime.win\IKVM.Java.runtime.win.ikvmproj;..\libjvm\libjvm.clangproj;..\libiava\libiava.clangproj;..\libnet\libnet.clangproj" />
+        <_OpenJdk11WindowsNioDependency Include="jvm;iava;net" />
+        <LibraryDirectories Include="@(_OpenJdk11WindowsNioDependency->'..\lib%(Identity)\obj\$(Configuration)\win-x64')" />
+        <IncludeDirectories Include="..\IKVM.Java.runtime.win\obj\win\$(Configuration)\net8.0\headers" />
+        <IncludeDirectories Include="@(_OpenJdk11WindowsNioDependency->'..\lib%(Identity)\obj\$(Configuration)\win-x64\headers')" />
+        <Dependencies Include="@(_OpenJdk11WindowsNioDependency)" />
     </ItemGroup>
     <ItemGroup>
         <Header Include="$(OpenJdkDir)jdk\src\share\native\sun\nio\ch\*.h" />
@@ -46,8 +65,11 @@
         <LibNioFile Include="WindowsAsynchronousFileChannelImpl.c" />
         <LibNioFile Include="WindowsAsynchronousServerSocketChannelImpl.c" />
         <LibNioFile Include="WindowsAsynchronousSocketChannelImpl.c" />
-        <LibNioFile Include="WindowsNativeDispatcher.c" />
+        <LibNioFile Include="WindowsNativeDispatcher.c" Condition=" '$(OpenJdk11WindowsNioBuildDirectory)' == '' " />
         <LibNioFile Include="WindowsSelectorImpl.c" />
+    </ItemGroup>
+    <ItemGroup Condition=" '$(OpenJdk11WindowsNioBuildDirectory)' != '' ">
+        <LibNioFile Remove="FileChannelImpl.c;FileDispatcherImpl.c;FileKey.c;IOUtil.c" />
     </ItemGroup>
     <ItemGroup Condition="$(TargetIdentifier.StartsWith('linux-')) Or $(TargetIdentifier.StartsWith('android-'))">
         <Dependencies Include="c" />
@@ -132,6 +154,14 @@ public class JoinPathsAndFiles : Task
     </UsingTask>
 
     <Target Name="GetLibNioItems">
+        <Error Condition=" '$(OpenJdk11WindowsNioBuildDirectory)' != '' And '$(TargetIdentifier)' != 'win-x64' "
+               Text="The experimental OpenJDK 11 NIO library is built for win-x64." />
+        <Error Condition=" '$(OpenJdk11WindowsNioBuildDirectory)' != '' And !Exists('%(_OpenJdk11WindowsNioSource.Identity)') "
+               Text="The matching OpenJDK 11u source tree must contain %(_OpenJdk11WindowsNioSource.Identity)." />
+        <Error Condition=" '$(OpenJdk11WindowsNioBuildDirectory)' != '' And !Exists('..\lib%(_OpenJdk11WindowsNioDependency.Identity)\obj\$(Configuration)\win-x64\%(_OpenJdk11WindowsNioDependency.Identity).lib') "
+               Text="Build the Windows x64 baseline to generate the %(_OpenJdk11WindowsNioDependency.Identity) import library first." />
+        <Error Condition=" '$(OpenJdk11WindowsNioBuildDirectory)' != '' And !Exists('$(OpenJdk11WindowsNioBuildDirectory)\headers\sun_nio_fs_WindowsNativeDispatcher.h') "
+               Text="Generate the matching JNI headers with Build-WindowsNio.ps1." />
         <JoinPathsAndFiles Paths="@(LibNioDirs)" Files="@(LibNioFile)">
             <Output TaskParameter="Items" ItemName="Compile" />
         </JoinPathsAndFiles>

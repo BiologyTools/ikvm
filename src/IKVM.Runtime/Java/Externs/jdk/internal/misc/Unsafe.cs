@@ -37,6 +37,8 @@ namespace IKVM.Java.Externs.jdk.@internal.misc
 
         public static int addressSize0(object self) => LegacyUnsafe.addressSize(self);
 
+        public static int pageSize(object self) => LegacyUnsafe.pageSize(self);
+
         public static long allocateMemory0(object self, long bytes) => LegacyUnsafe.allocateMemory(self, bytes);
 
         public static long reallocateMemory0(object self, long address, long bytes) =>
@@ -76,9 +78,17 @@ namespace IKVM.Java.Externs.jdk.@internal.misc
         public static int getIntVolatile(object self, object target, long offset) =>
             LegacyUnsafe.getIntVolatile(self, target, offset);
 
+        public static long getLongVolatile(object self, object target, long offset) =>
+            LegacyUnsafe.getLongVolatile(self, target, offset);
+
+        public static byte getByte(object self, object target, long offset) => LegacyUnsafe.getByte(self, target, offset);
+
         public static int getInt(object self, object target, long offset) => LegacyUnsafe.getInt(self, target, offset);
 
         public static long getLong(object self, object target, long offset) => LegacyUnsafe.getLong(self, target, offset);
+
+        public static void putLong(object self, object target, long offset, long value) =>
+            LegacyUnsafe.putLong(self, target, offset, value);
 
         public static void putChar(object self, object target, long offset, char value) =>
             LegacyUnsafe.putChar(self, target, offset, value);

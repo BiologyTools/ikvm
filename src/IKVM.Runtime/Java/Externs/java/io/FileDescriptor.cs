@@ -1,4 +1,5 @@
 ﻿using System;
+using System.ComponentModel;
 using System.Runtime.InteropServices;
 
 using IKVM.Runtime;
@@ -105,6 +106,39 @@ namespace IKVM.Java.Externs.java.io
         }
 
         /// <summary>
+        /// Closes a Java 11 Windows descriptor after clearing its handle or managed stream.
+        /// </summary>
+        public static void close0(object self)
+        {
+#if FIRST_PASS
+            throw new NotImplementedException();
+#else
+            lock (self)
+            {
+                var handle = FileDescriptorAccessor.GetPtr(self);
+                var stream = FileDescriptorAccessor.GetStream(self);
+                FileDescriptorAccessor.SetPtr(self, -1);
+                if (stream != null)
+                {
+                    FileDescriptorAccessor.SetStream(self, null);
+                    try
+                    {
+                        stream.Dispose();
+                    }
+                    catch (System.IO.IOException e)
+                    {
+                        throw new global::java.io.IOException(e.Message);
+                    }
+                }
+                else if (handle != -1 && CloseHandle((IntPtr)handle) == false)
+                {
+                    throw new global::java.io.IOException(new Win32Exception(Marshal.GetLastWin32Error()).Message);
+                }
+            }
+#endif
+        }
+
+        /// <summary>
         /// Implements the native method 'standardStream'.
         /// </summary>
         /// <param name="fd"></param>
@@ -122,6 +156,10 @@ namespace IKVM.Java.Externs.java.io
 
         [DllImport("Kernel32")]
         static extern IntPtr GetStdHandle(int nStdHandle);
+
+        [DllImport("Kernel32", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        static extern bool CloseHandle(IntPtr handle);
 
         /// <summary>
         /// Gets the standard handle for the given fd index.
