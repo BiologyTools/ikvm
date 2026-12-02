@@ -51,7 +51,6 @@ namespace IKVM.Runtime
         private sealed partial class JavaTypeImpl : DynamicImpl
         {
 
-            readonly RuntimeJavaType host;
             readonly ClassFile classFile;
             readonly RuntimeDynamicOrImportJavaType wrapper;
             TypeBuilder typeBuilder;
@@ -71,10 +70,9 @@ namespace IKVM.Runtime
             ConcurrentDictionary<string, RuntimeJavaType> nestedTypeNames;  // only keys are used, values are always null
 #endif
 
-            internal JavaTypeImpl(RuntimeJavaType host, ClassFile f, RuntimeByteCodeJavaType wrapper)
+            internal JavaTypeImpl(ClassFile f, RuntimeByteCodeJavaType wrapper)
             {
                 wrapper.ClassLoader.Diagnostics.GenericCompilerInfo("constructing JavaTypeImpl for " + f.Name);
-                this.host = host;
                 this.classFile = f;
                 this.wrapper = (RuntimeDynamicOrImportJavaType)wrapper;
             }
@@ -1299,7 +1297,7 @@ namespace IKVM.Runtime
                     }
 #endif
 
-                    var context = new FinishContext(wrapper.Context, host, classFile, wrapper, typeBuilder);
+                    var context = new FinishContext(wrapper.Context, wrapper.host, classFile, wrapper, typeBuilder);
                     var type = context.FinishImpl();
 
 #if IMPORTER
@@ -1323,7 +1321,7 @@ namespace IKVM.Runtime
                     }
 #endif
 
-                    finishedType = new FinishedTypeImpl(type, innerClassesTypeWrappers, declaringTypeWrapper, wrapper.ReflectiveModifiers, Metadata.Create(classFile), finishedClinitMethod, finalizeMethod, host);
+                    finishedType = new FinishedTypeImpl(type, innerClassesTypeWrappers, declaringTypeWrapper, wrapper.ReflectiveModifiers, Metadata.Create(classFile), finishedClinitMethod, finalizeMethod);
                     return finishedType;
                 }
 #if !IMPORTER
@@ -3031,11 +3029,6 @@ namespace IKVM.Runtime
             {
                 Debug.Fail("Unreachable code");
                 return null;
-            }
-
-            internal override RuntimeJavaType Host
-            {
-                get { return host; }
             }
 
         }

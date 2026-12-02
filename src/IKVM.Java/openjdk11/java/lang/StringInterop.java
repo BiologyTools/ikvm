@@ -1,5 +1,9 @@
 package java.lang;
 
+import java.io.UnsupportedEncodingException;
+import java.nio.charset.Charset;
+import java.util.Objects;
+
 /**
  * Adapts the OpenJDK 11 byte-array string operations to IKVM's CLR string storage.
  */
@@ -13,6 +17,50 @@ final class StringInterop {
 
     static byte[] value(String value) {
         return StringUTF16.toBytes(value.toCharArray(), 0, value.length());
+    }
+
+    static String decode(byte[] bytes) {
+        return decode(bytes, 0, bytes.length);
+    }
+
+    static String decode(byte[] bytes, int offset, int length) {
+        checkBoundsOffCount(offset, length, bytes.length);
+        StringCoding.Result result = StringCoding.decode(bytes, offset, length);
+        return fromBytes(result.value, result.coder);
+    }
+
+    static String decode(byte[] bytes, String charsetName) throws UnsupportedEncodingException {
+        return decode(bytes, 0, bytes.length, charsetName);
+    }
+
+    static String decode(byte[] bytes, int offset, int length, String charsetName) throws UnsupportedEncodingException {
+        Objects.requireNonNull(charsetName);
+        checkBoundsOffCount(offset, length, bytes.length);
+        StringCoding.Result result = StringCoding.decode(charsetName, bytes, offset, length);
+        return fromBytes(result.value, result.coder);
+    }
+
+    static String decode(byte[] bytes, Charset charset) {
+        return decode(bytes, 0, bytes.length, charset);
+    }
+
+    static String decode(byte[] bytes, int offset, int length, Charset charset) {
+        Objects.requireNonNull(charset);
+        checkBoundsOffCount(offset, length, bytes.length);
+        StringCoding.Result result = StringCoding.decode(charset, bytes, offset, length);
+        return fromBytes(result.value, result.coder);
+    }
+
+    static byte[] getBytes(String text) {
+        return StringCoding.encode(String.UTF16, value(text));
+    }
+
+    static byte[] getBytes(String text, String charsetName) throws UnsupportedEncodingException {
+        return StringCoding.encode(Objects.requireNonNull(charsetName), String.UTF16, value(text));
+    }
+
+    static byte[] getBytes(String text, Charset charset) {
+        return StringCoding.encode(Objects.requireNonNull(charset), String.UTF16, value(text));
     }
 
     static void getBytes(String value, byte[] destination, int offset, byte coder) {

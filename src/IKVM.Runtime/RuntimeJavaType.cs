@@ -886,7 +886,12 @@ namespace IKVM.Runtime
         // returns true iff wrapper is allowed to access us
         internal bool IsAccessibleFrom(RuntimeJavaType wrapper)
         {
-            return IsPublic
+            var publicAccess = IsPublic;
+#if !FIRST_PASS && !IMPORTER && !EXPORTER
+            if (publicAccess && JVM.JavaModuleLinkageReady)
+                publicAccess = RuntimeJavaModules.CanAccessPublicType(this, wrapper);
+#endif
+            return publicAccess
                 || (IsInternal && InternalsVisibleTo(wrapper))
                 || IsPackageAccessibleFrom(wrapper);
         }

@@ -53,9 +53,7 @@ namespace IKVM.Runtime
             readonly MethodInfo clinitMethod;
             readonly MethodInfo finalizeMethod;
             readonly Metadata metadata;
-            readonly RuntimeJavaType host;
-
-            internal FinishedTypeImpl(Type type, RuntimeJavaType[] innerclasses, RuntimeJavaType declaringTypeWrapper, Modifiers reflectiveModifiers, Metadata metadata, MethodInfo clinitMethod, MethodInfo finalizeMethod, RuntimeJavaType host)
+            internal FinishedTypeImpl(Type type, RuntimeJavaType[] innerclasses, RuntimeJavaType declaringTypeWrapper, Modifiers reflectiveModifiers, Metadata metadata, MethodInfo clinitMethod, MethodInfo finalizeMethod)
             {
                 this.type = type;
                 this.innerclasses = innerclasses;
@@ -64,7 +62,6 @@ namespace IKVM.Runtime
                 this.clinitMethod = clinitMethod;
                 this.finalizeMethod = finalizeMethod;
                 this.metadata = metadata;
-                this.host = host;
             }
 
             internal override RuntimeJavaType[] InnerClasses
@@ -201,11 +198,6 @@ namespace IKVM.Runtime
             internal override byte[] GetFieldRawTypeAnnotations(int index)
             {
                 return Metadata.GetFieldRawTypeAnnotations(metadata, index);
-            }
-
-            internal override RuntimeJavaType Host
-            {
-                get { return host; }
             }
 
         }

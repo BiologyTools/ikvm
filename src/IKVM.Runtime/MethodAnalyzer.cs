@@ -26,6 +26,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Text;
 
+using IKVM.Attributes;
 using IKVM.ByteCode;
 
 #if IMPORTER
@@ -2381,6 +2382,23 @@ namespace IKVM.Runtime
             instruction.SetHardError(hardError, AllocErrorMessage(text));
         }
 
+        static bool IsVarHandleAccess(ClassFile.ConstantPoolItemMI reference)
+        {
+            if (reference.Class != "java.lang.invoke.VarHandle")
+                return false;
+
+            var type = reference.GetClassType();
+            if (type.IsUnloadable)
+                return false;
+
+            return IsNativeVarHandleAccess(type.GetMethod(reference.Name, "([Ljava.lang.Object;)Ljava.lang.Object;", false))
+                || IsNativeVarHandleAccess(type.GetMethod(reference.Name, "([Ljava.lang.Object;)V", false))
+                || IsNativeVarHandleAccess(type.GetMethod(reference.Name, "([Ljava.lang.Object;)Z", false));
+        }
+
+        static bool IsNativeVarHandleAccess(RuntimeJavaMethod method) =>
+            method != null && (method.Modifiers & (Modifiers.Native | Modifiers.VarArgs)) == (Modifiers.Native | Modifiers.VarArgs);
+
         void PatchInvoke(RuntimeJavaType wrapper, ref ClassFile.Method.Instruction instr, StackState stack)
         {
             var cpi = GetMethodref(instr.Arg1);
@@ -2388,7 +2406,8 @@ namespace IKVM.Runtime
             var isnew = false;
 
             if (invoke == NormalizedByteCode.__invokevirtual &&
-                cpi is { Class: "java.lang.invoke.MethodHandle", Name: "invoke" or "invokeExact" or "invokeBasic" })
+                (cpi is { Class: "java.lang.invoke.MethodHandle", Name: "invoke" or "invokeExact" or "invokeBasic" }
+                    || IsVarHandleAccess(cpi)))
             {
                 if (cpi.GetArgTypes().Length > 127 && _context.MethodHandleUtil.SlotCount(cpi.GetArgTypes()) > 254)
                 {

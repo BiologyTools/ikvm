@@ -70,6 +70,15 @@ namespace IKVM.Runtime
         RuntimeJavaModules javaModules;
         internal RuntimeJavaModules JavaModules => LazyInitializer.EnsureInitialized(ref javaModules);
 
+        internal RuntimeJavaModules.Definition FindNamedJavaModule(RuntimeJavaType type) =>
+            Volatile.Read(ref javaModules)?.FindModuleForClass(type);
+
+        internal object GetUnnamedJavaModule()
+        {
+            var loader = GetJavaClassLoader();
+            return loader == null ? JavaModules.UnnamedModule : ClassLoaderAccessor.InvokeGetUnnamedModule(loader);
+        }
+
         protected java.lang.ClassLoader javaClassLoader;
 
 #endif

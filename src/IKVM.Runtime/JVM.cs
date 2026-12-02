@@ -21,6 +21,11 @@ namespace IKVM.Runtime
         static readonly object syncRoot = new object();
         static bool initialized;
 
+#if !FIRST_PASS && !IMPORTER && !EXPORTER
+        static bool javaModuleLinkageReady;
+        internal static bool JavaModuleLinkageReady => Volatile.Read(ref javaModuleLinkageReady);
+#endif
+
 #if EXPORTER == false
         static int emitSymbols;
         internal static bool RelaxedVerification = true;
@@ -100,6 +105,7 @@ namespace IKVM.Runtime
                             if (result != 0)
                                 throw new InternalException($"Java module boot layer initialization failed with status {result}.");
 
+                            Volatile.Write(ref javaModuleLinkageReady, true);
                             system.InvokeInitPhase3();
                         }
                     }

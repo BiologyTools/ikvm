@@ -319,10 +319,9 @@ namespace IKVM.Java.Externs.java.lang
             var loader = type.ClassLoader;
             var module = loader.JavaModules.FindModuleForClass(type);
             if (module != null)
-                return module;
+                return module.Module;
 
-            var javaLoader = loader.GetJavaClassLoader();
-            return javaLoader == null ? loader.JavaModules.UnnamedModule : ClassLoaderAccessor.InvokeGetUnnamedModule(javaLoader);
+            return loader.GetUnnamedJavaModule();
 #endif
         }
 

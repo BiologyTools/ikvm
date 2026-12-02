@@ -2,6 +2,7 @@
 param(
     [Parameter(Mandatory)] [string] $OutputDirectory,
     [Parameter(Mandatory)] [string] $OpenJdkSourceDirectory,
+    [ValidateSet('Nio', 'Zip')] [string] $Library = 'Nio',
     [string] $JdkHome = $env:JAVA_HOME,
     [string] $Configuration = 'Debug',
     [string] $MSBuildPath
@@ -20,13 +21,21 @@ $work = (New-Item -ItemType Directory (Join-Path $output ([Guid]::NewGuid().ToSt
 $sourceRoot = (New-Item -ItemType Directory "$work/source").FullName
 $headers = (New-Item -ItemType Directory "$work/headers").FullName
 $classes = (New-Item -ItemType Directory "$work/classes").FullName
-$sourcePaths = @(
-    'sun/nio/fs/WindowsNativeDispatcher.java'
-    'sun/nio/ch/FileChannelImpl.java'
-    'sun/nio/ch/FileDispatcherImpl.java'
-    'sun/nio/ch/FileKey.java'
-    'sun/nio/ch/IOUtil.java'
-)
+$sourcePaths = switch ($Library) {
+    'Nio' {
+        'sun/nio/fs/WindowsNativeDispatcher.java'
+        'sun/nio/ch/FileChannelImpl.java'
+        'sun/nio/ch/FileDispatcherImpl.java'
+        'sun/nio/ch/FileKey.java'
+        'sun/nio/ch/IOUtil.java'
+    }
+    'Zip' {
+        'java/util/zip/Inflater.java'
+        'java/util/zip/Deflater.java'
+        'java/util/zip/Adler32.java'
+        'java/util/zip/CRC32.java'
+    }
+}
 
 $archive = [IO.Compression.ZipFile]::OpenRead((Join-Path $jdk 'lib/src.zip'))
 try {
@@ -43,16 +52,17 @@ try {
 }
 
 & "$jdk/bin/javac.exe" --patch-module "java.base=$sourceRoot" -implicit:none '-XDignore.symbol.file' -h $headers -d $classes @sources
-if ($LASTEXITCODE -ne 0) { throw "Could not generate the OpenJDK 11 NIO headers in $headers." }
+if ($LASTEXITCODE -ne 0) { throw "Could not generate the OpenJDK 11 $Library headers in $headers." }
 
-$buildOptions = @("$repository/src/libnio/libnio.clangproj", '-nologo', '-p:TargetIdentifier=win-x64',
+$target = $Library.ToLowerInvariant()
+$buildOptions = @("$repository/src/lib$target/lib$target.clangproj", '-nologo', '-p:TargetIdentifier=win-x64',
     "-p:Configuration=$Configuration", '-p:BuildProjectReferences=false',
-    "-p:OpenJdk11SourceDirectory=$openJdk", "-p:OpenJdk11WindowsNioBuildDirectory=$work")
+    "-p:OpenJdk11SourceDirectory=$openJdk", "-p:OpenJdk11Windows${Library}BuildDirectory=$work")
 if ($MSBuildPath) {
     & $MSBuildPath @buildOptions *> "$work/msbuild.log"
 } else {
     dotnet msbuild @buildOptions *> "$work/msbuild.log"
 }
-if ($LASTEXITCODE -ne 0) { throw "Could not build the experimental nio.dll. See $work/msbuild.log." }
+if ($LASTEXITCODE -ne 0) { throw "Could not build the experimental $target.dll. See $work/msbuild.log." }
 
-Get-Item -LiteralPath "$work/bin/nio.dll"
+Get-Item -LiteralPath "$work/bin/$target.dll"

@@ -109,6 +109,17 @@ $constructor.SetAttribute('sig', '()V')
 foreach ($member in $stringRemap.DocumentElement.ChildNodes) {
     $null = $stringClass.AppendChild($map.ImportNode($member, $true))
 }
+$byteConstructors = @('([B)V', '([BII)V', '([BLjava.lang.String;)V', '([BIILjava.lang.String;)V',
+    '([BLjava.nio.charset.Charset;)V', '([BIILjava.nio.charset.Charset;)V')
+foreach ($signature in $byteConstructors) {
+    $redirect = $stringClass.SelectSingleNode("m:constructor[@sig='$signature']/m:redirect", $namespaces)
+    $redirect.SetAttribute('class', 'java.lang.StringInterop')
+    $redirect.SetAttribute('name', 'decode')
+}
+foreach ($signature in '()[B', '(Ljava.lang.String;)[B', '(Ljava.nio.charset.Charset;)[B') {
+    $redirect = $stringClass.SelectSingleNode("m:method[@name='getBytes' and @sig='$signature']/m:redirect", $namespaces)
+    $redirect.SetAttribute('class', 'java.lang.StringInterop')
+}
 $lambdaCompiler = $map.SelectSingleNode("//m:class[@name='java.lang.invoke.LambdaForm']/m:method[@name='compileToBytecode']", $namespaces)
 $lambdaCompiler.SetAttribute('sig', '()V')
 $lambdaGeneratorCall = $lambdaCompiler.SelectSingleNode('m:replace-method-call/m:code/m:call', $namespaces)

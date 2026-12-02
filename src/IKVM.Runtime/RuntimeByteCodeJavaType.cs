@@ -68,6 +68,7 @@ namespace IKVM.Runtime
         protected readonly RuntimeClassLoader classLoader;
 #endif
         volatile DynamicImpl impl;
+        readonly RuntimeJavaType host;
         readonly RuntimeJavaType baseTypeWrapper;
         readonly RuntimeJavaType[] interfaces;
         readonly string sourceFileName;
@@ -126,6 +127,7 @@ namespace IKVM.Runtime
         {
             Profiler.Count("RuntimeByteCodeJavaType");
             this.classLoader = classLoader;
+            this.host = host;
             this.sourceFileName = f.SourceFileAttribute;
             if (f.IsInterface)
             {
@@ -188,7 +190,7 @@ namespace IKVM.Runtime
                 this.interfaces[i] = iface;
             }
 
-            impl = new JavaTypeImpl(host, f, this);
+            impl = new JavaTypeImpl(f, this);
         }
 
         private void VerifyDelegate(ClassFile f)
@@ -1056,10 +1058,7 @@ namespace IKVM.Runtime
         }
 
 #if !IMPORTER && !EXPORTER
-        internal override RuntimeJavaType Host
-        {
-            get { return impl.Host; }
-        }
+        internal override RuntimeJavaType Host => host;
 #endif
 
         [Conditional("IMPORTER")]

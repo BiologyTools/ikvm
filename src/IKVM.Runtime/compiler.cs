@@ -3456,6 +3456,7 @@ namespace IKVM.Runtime
                     temps[i] = ilgen.DeclareLocal(args[i].TypeAsSignatureType);
                     ilgen.Emit(OpCodes.Stloc, temps[i]);
                 }
+                EmitVarHandleAdapter(ilgen);
                 Type delegateType = compiler.finish.Context.MethodHandleUtil.CreateMethodHandleDelegateType(args, cpi.GetRetType());
                 ilgen.Emit(OpCodes.Call, compiler.finish.Context.ByteCodeHelperMethods.LoadMethodType.MakeGenericMethod(delegateType));
                 compiler.finish.Context.JavaBase.TypeOfJavaLangInvokeMethodHandle.GetMethod("asType", "(Ljava.lang.invoke.MethodType;)Ljava.lang.invoke.MethodHandle;", false).EmitCallvirt(ilgen);
@@ -3477,11 +3478,14 @@ namespace IKVM.Runtime
                 }
                 RuntimeJavaType[] args = ArrayUtil.Concat(compiler.finish.Context.JavaBase.TypeOfJavaLangInvokeMethodHandle, cpi.GetArgTypes());
                 CodeEmitterLocal[] temps = new CodeEmitterLocal[args.Length];
-                for (int i = args.Length - 1; i >= 0; i--)
+                for (int i = args.Length - 1; i > 0; i--)
                 {
                     temps[i] = ilgen.DeclareLocal(args[i].TypeAsSignatureType);
                     ilgen.Emit(OpCodes.Stloc, temps[i]);
                 }
+                EmitVarHandleAdapter(ilgen);
+                temps[0] = ilgen.DeclareLocal(args[0].TypeAsSignatureType);
+                ilgen.Emit(OpCodes.Stloc, temps[0]);
                 Type delegateType = compiler.finish.Context.MethodHandleUtil.CreateMethodHandleDelegateType(args, cpi.GetRetType());
                 MethodInfo mi = ilgen.Context.ByteCodeHelperMethods.GetDelegateForInvoke.MakeGenericMethod(delegateType);
 
@@ -3507,6 +3511,22 @@ namespace IKVM.Runtime
                     ilgen.Emit(OpCodes.Ldloc, temps[i]);
                 }
                 compiler.finish.Context.MethodHandleUtil.EmitCallDelegateInvokeMethod(ilgen, delegateType);
+            }
+
+            private void EmitVarHandleAdapter(CodeEmitter ilgen)
+            {
+                if (cpi.Class != "java.lang.invoke.VarHandle")
+                    return;
+
+                var handle = cpi.GetClassType();
+                var mode = handle.ClassLoader.LoadClassByName("java.lang.invoke.VarHandle$AccessMode");
+                var lookup = mode.GetMethod("valueFromMethodName", "(Ljava.lang.String;)Ljava.lang.invoke.VarHandle$AccessMode;", false);
+                var convert = handle.GetMethod("toMethodHandle", "(Ljava.lang.invoke.VarHandle$AccessMode;)Ljava.lang.invoke.MethodHandle;", false);
+                lookup.Link();
+                convert.Link();
+                ilgen.Emit(OpCodes.Ldstr, cpi.Name);
+                lookup.EmitCall(ilgen);
+                convert.EmitCallvirt(ilgen);
             }
 
             private void EmitInvokeBasic(CodeEmitter ilgen)
@@ -3544,6 +3564,12 @@ namespace IKVM.Runtime
 
             internal override void EmitCallvirt(CodeEmitter ilgen)
             {
+                if (cpi.Class == "java.lang.invoke.VarHandle")
+                {
+                    EmitInvoke(ilgen);
+                    return;
+                }
+
                 switch (cpi.Name)
                 {
                     case "invokeExact":

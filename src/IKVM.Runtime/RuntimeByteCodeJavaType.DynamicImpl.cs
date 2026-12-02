@@ -65,7 +65,6 @@ namespace IKVM.Runtime
             internal abstract byte[] GetRawTypeAnnotations();
             internal abstract byte[] GetMethodRawTypeAnnotations(int index);
             internal abstract byte[] GetFieldRawTypeAnnotations(int index);
-            internal abstract RuntimeJavaType Host { get; }
 
         }
 

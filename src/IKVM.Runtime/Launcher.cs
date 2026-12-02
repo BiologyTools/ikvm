@@ -513,12 +513,19 @@ namespace IKVM.Runtime
 
                 // find the main method and ensure it is accessible
                 var method = ClassAccessor.InvokeGetMethod(clazz, "main", ClassAccessor.InitArray(JVM.Context.ClassLoaderFactory.GetJavaTypeFromType(typeof(string[])).ClassObject), CallerIDAccessor.InvokeCreate(typeof(Launcher).TypeHandle));
-                MethodAccessor.InvokeSetAccessible(method, true);
+                var phasedInitialization = SystemAccessor.HasPhasedInitialization;
+                if (!phasedInitialization)
+                    MethodAccessor.InvokeSetAccessible(method, true);
 
                 try
                 {
                     // invoke main method, which is responsible for exit
-                    MethodAccessor.InvokeInvoke(method, null, new[] { appArgs.ToArray() });
+                    var arguments = new[] { appArgs.ToArray() };
+                    if (phasedInitialization)
+                        Java.Externs.java.lang.reflect.Method.invokeWithCaller((java.lang.reflect.Method)method, null, arguments, null);
+                    else
+                        MethodAccessor.InvokeInvoke(method, null, arguments);
+
                     return 0;
                 }
                 catch (java.lang.reflect.InvocationTargetException e)

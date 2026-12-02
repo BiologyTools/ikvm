@@ -161,7 +161,7 @@ public class JoinPathsAndFiles : Task
         <Error Condition=" '$(OpenJdk11WindowsNioBuildDirectory)' != '' And !Exists('..\lib%(_OpenJdk11WindowsNioDependency.Identity)\obj\$(Configuration)\win-x64\%(_OpenJdk11WindowsNioDependency.Identity).lib') "
                Text="Build the Windows x64 baseline to generate the %(_OpenJdk11WindowsNioDependency.Identity) import library first." />
         <Error Condition=" '$(OpenJdk11WindowsNioBuildDirectory)' != '' And !Exists('$(OpenJdk11WindowsNioBuildDirectory)\headers\sun_nio_fs_WindowsNativeDispatcher.h') "
-               Text="Generate the matching JNI headers with Build-WindowsNio.ps1." />
+               Text="Generate the matching JNI headers with Build-WindowsNative.ps1." />
         <JoinPathsAndFiles Paths="@(LibNioDirs)" Files="@(LibNioFile)">
             <Output TaskParameter="Items" ItemName="Compile" />
         </JoinPathsAndFiles>

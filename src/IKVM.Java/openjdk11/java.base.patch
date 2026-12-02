@@ -130,7 +130,7 @@ diff --git a/java/lang/Class.java b/java/lang/Class.java
 diff --git a/java/lang/ClassLoader.java b/java/lang/ClassLoader.java
 --- a/java/lang/ClassLoader.java
 +++ b/java/lang/ClassLoader.java
-@@ -251,6 +251,15 @@ public abstract class ClassLoader {
+@@ -251,6 +251,25 @@ public abstract class ClassLoader {
      // a string for exception message printing
      private final String nameAndId;
 
@@ -141,6 +141,16 @@ diff --git a/java/lang/ClassLoader.java b/java/lang/ClassLoader.java
 +    // IKVM's remap bypasses field initialization for the sentinel.
 +    ClassLoader(boolean ignored) {
 +        this(null, null, null);
++    }
++
++    @ikvm.lang.Internal
++    protected ClassLoader(Void unused, ClassLoader parent) {
++        this(unused, null, parent);
++    }
++
++    // IKVM calls this entry point when Java bytecode requests classes through this loader.
++    private Class<?> loadClassInternal(String name) throws ClassNotFoundException {
++        return loadClass(name);
 +    }
 +
      /**

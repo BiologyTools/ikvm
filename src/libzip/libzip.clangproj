@@ -6,6 +6,14 @@
         <OutputType>dll</OutputType>
         <LanguageStandard>c99</LanguageStandard>
     </PropertyGroup>
+    <PropertyGroup Condition=" '$(OpenJdk11WindowsZipBuildDirectory)' != '' ">
+        <IntermediateOutputPath>$(OpenJdk11WindowsZipBuildDirectory)\obj\</IntermediateOutputPath>
+        <OutputPath>$(OpenJdk11WindowsZipBuildDirectory)\bin\</OutputPath>
+        <_OpenJdk11ZipRoot>$(OpenJdk11SourceDirectory)\src\java.base\share\native\libzip</_OpenJdk11ZipRoot>
+    </PropertyGroup>
+    <ItemGroup Condition=" '$(OpenJdk11WindowsZipBuildDirectory)' != '' ">
+        <IncludeDirectories Include="$(OpenJdk11WindowsZipBuildDirectory)\headers" />
+    </ItemGroup>
     <ItemGroup>
         <ProjectReference Include="..\libjvm\libjvm.clangproj" />
         <ProjectReference Include="..\libiava\libiava.clangproj" />
@@ -14,6 +22,18 @@
         <IncludeDirectories Include="$(OpenJdkDir)jdk\src\share\native\java\util\zip" />
         <Compile Include="$(OpenJdkDir)jdk\src\share\native\java\util\zip\*.c" />
         <Compile Remove="$(OpenJdkDir)jdk\src\share\native\java\util\zip\ZipFile.c" />
+    </ItemGroup>
+    <ItemGroup Condition=" '$(OpenJdk11WindowsZipBuildDirectory)' != '' ">
+        <ProjectReference Remove="..\IKVM.Java.runtime.win\IKVM.Java.runtime.win.ikvmproj;..\libjvm\libjvm.clangproj;..\libiava\libiava.clangproj" />
+        <_OpenJdk11ZipDependency Include="jvm;iava" />
+        <LibraryDirectories Include="@(_OpenJdk11ZipDependency->'..\lib%(Identity)\obj\$(Configuration)\win-x64')" />
+        <IncludeDirectories Include="..\IKVM.Java.runtime.win\obj\win\$(Configuration)\net8.0\headers" />
+        <IncludeDirectories Include="@(_OpenJdk11ZipDependency->'..\lib%(Identity)\obj\$(Configuration)\win-x64\headers')" />
+        <Dependencies Include="@(_OpenJdk11ZipDependency)" />
+        <_OpenJdk11ZipUnit Include="Inflater;Deflater;Adler32;CRC32" />
+        <Compile Remove="@(_OpenJdk11ZipUnit->'$(OpenJdkDir)jdk\src\share\native\java\util\zip\%(Identity).c')" />
+        <_OpenJdk11ZipSource Include="@(_OpenJdk11ZipUnit->'$(_OpenJdk11ZipRoot)\%(Identity).c')" />
+        <Compile Include="@(_OpenJdk11ZipSource)" />
     </ItemGroup>
     <ItemGroup Condition="$(TargetIdentifier.StartsWith('win-'))">
         <PreprocessorDefinitions Include="strdup" Value="_strdup" />
@@ -40,6 +60,15 @@
         <PreprocessorDefinitions Include="HAVE_UNISTD_H" />
         <Dependencies Include="z" />
     </ItemGroup>
+    <Target Name="ValidateOpenJdk11ZipInputs" BeforeTargets="Compile" Condition=" '$(OpenJdk11WindowsZipBuildDirectory)' != '' ">
+        <Error Condition=" '$(TargetIdentifier)' != 'win-x64' " Text="The experimental OpenJDK 11 ZIP library is built for win-x64." />
+        <Error Condition="!Exists('%(_OpenJdk11ZipSource.Identity)')"
+               Text="The matching OpenJDK 11u source tree must contain %(_OpenJdk11ZipSource.Identity)." />
+        <Error Condition="!Exists('..\lib%(_OpenJdk11ZipDependency.Identity)\obj\$(Configuration)\win-x64\%(_OpenJdk11ZipDependency.Identity).lib')"
+               Text="Build the Windows x64 baseline to generate the %(_OpenJdk11ZipDependency.Identity) import library first." />
+        <Error Condition="!Exists('$(OpenJdk11WindowsZipBuildDirectory)\headers\java_util_zip_%(_OpenJdk11ZipUnit.Identity).h')"
+               Text="Generate the matching JNI headers with Build-WindowsNative.ps1." />
+    </Target>
     <Import Sdk="IKVM.Clang.Sdk" Project="Sdk.targets" />
     <Import Project="$(MSBuildThisFileDirectory)..\..\targets\openjdk.lib.targets" />
 </Project>
