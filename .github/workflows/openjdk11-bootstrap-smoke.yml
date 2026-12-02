@@ -108,7 +108,7 @@ jobs:
             rid: linux-x64
           - runner: macos-26-intel
             rid: osx-x64
-          - runner: macos-26
+          - runner: macos-15
             rid: osx-arm64
     steps:
       - uses: actions/checkout@v5
