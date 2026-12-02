@@ -1,6 +1,9 @@
 ﻿using IKVM.Attributes;
 using IKVM.Runtime;
 
+// Let Launcher.Run apply command-line properties before the runtime initializes Java.
+[module: JavaModule]
+
 namespace IKVM.Tools.Java
 {
 
