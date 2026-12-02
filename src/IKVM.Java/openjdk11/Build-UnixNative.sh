@@ -6,38 +6,68 @@ if [[ $# != 4 || ( $1 != nio && $1 != zip ) ]]; then
     exit 2
 fi
 
-jdk=$(realpath "${JAVA_HOME:?Set JAVA_HOME to the matching full OpenJDK 11 JDK}")
-if [[ $(uname -s) != Linux || ! -f $jdk/lib/src.zip || ! -x $jdk/bin/javac ]]; then
-    echo "This build needs Linux and a full OpenJDK 11 JDK with lib/src.zip." >&2
+case $(uname -s) in
+    Linux)
+        platform=linux
+        extension=so
+        defines=(-D_GNU_SOURCE -D_LARGEFILE64_SOURCE)
+        link_options=(-shared -Wl,-z,defs '-Wl,-rpath,$ORIGIN')
+        ;;
+    Darwin)
+        platform=darwin
+        extension=dylib
+        defines=(-D_DARWIN_C_SOURCE -DMACOSX -D_ALLBSD_SOURCE)
+        link_options=(-dynamiclib '-Wl,-rpath,@loader_path')
+        ;;
+    *)
+        echo "This build needs Linux or macOS." >&2
+        exit 2
+        ;;
+esac
+
+jdk=$(cd -- "${JAVA_HOME:?Set JAVA_HOME to the matching full OpenJDK 11 JDK}" && pwd -P)
+if [[ ! -f $jdk/lib/src.zip || ! -x $jdk/bin/javac || ! -f $jdk/include/$platform/jni_md.h ]]; then
+    echo "Use a full OpenJDK 11 JDK for $platform with lib/src.zip and JNI headers." >&2
     exit 2
 fi
 
 library=$1
 mkdir -p "$2"
-output=$(realpath "$2")
-openjdk=$(realpath "$3")/src
-baseline=$(realpath "$4")
+output=$(cd -- "$2" && pwd -P)
+openjdk=$(cd -- "$3/src" && pwd -P)
+baseline=$(cd -- "$4" && pwd -P)
 base=$openjdk/java.base
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd)
 work=$(mktemp -d "$output/$library.XXXXXX")
 mkdir "$work/source" "$work/headers" "$work/classes"
+binary=lib$library.$extension
 
-defines=(-D_GNU_SOURCE -D_LARGEFILE64_SOURCE)
-includes=(-I"$work/headers" -I"$jdk/include" -I"$jdk/include/linux"
+includes=(-I"$work/headers" -I"$jdk/include" -I"$jdk/include/$platform"
     -I"$base/share/native/libjava" -I"$base/unix/native/libjava")
 dependencies=(-liava -ljvm)
+if [[ $platform == darwin ]]; then
+    link_options+=("-Wl,-install_name,@rpath/$binary")
+fi
+
 if [[ $library == nio ]]; then
     classes=(java/lang/{Integer,Long}.java java/nio/MappedByteBuffer.java
         sun/nio/ch/{FileChannelImpl,FileDispatcherImpl,FileKey,IOStatus,IOUtil,NativeThread}.java
-        sun/nio/fs/{LinuxNativeDispatcher,UnixCopyFile,UnixNativeDispatcher}.java)
+        sun/nio/fs/{UnixCopyFile,UnixNativeDispatcher}.java)
     sources=("$base/unix/native/libnio/ch/"{FileChannelImpl,FileDispatcherImpl,FileKey,IOUtil,NativeThread}.c
         "$base/unix/native/libnio/fs/"{UnixCopyFile,UnixNativeDispatcher}.c
-        "$base/unix/native/libnio/MappedByteBuffer.c"
-        "$base/linux/native/libnio/fs/LinuxNativeDispatcher.c")
+        "$base/unix/native/libnio/MappedByteBuffer.c")
     includes+=(-I"$openjdk/hotspot/share/include" -I"$openjdk/hotspot/os/posix/include"
         -I"$base/share/native/libnet" -I"$base/unix/native/libnet"
         -I"$base/share/native/libnio/ch" -I"$base/unix/native/libnio/ch")
-    dependencies+=(-ldl -pthread)
+    if [[ $platform == darwin ]]; then
+        classes+=(sun/nio/fs/{BsdNativeDispatcher,MacOSXNativeDispatcher}.java)
+        sources+=("$base/macosx/native/libnio/fs/"{BsdNativeDispatcher,MacOSXNativeDispatcher}.c)
+        dependencies+=(-framework CoreFoundation)
+    else
+        classes+=(sun/nio/fs/LinuxNativeDispatcher.java)
+        sources+=("$base/linux/native/libnio/fs/LinuxNativeDispatcher.c")
+        dependencies+=(-ldl -pthread)
+    fi
 else
     legacy=$repo/ext/openjdk/jdk/src
     zip=$base/share/native/libzip
@@ -46,7 +76,10 @@ else
         "$legacy/share/native/java/util/zip/zip_util.c" "$zip/zlib/"*.c)
     includes+=(-I"$legacy/share/javavm/export" -I"$legacy/solaris/javavm/export"
         -I"$legacy/share/native/java/io" -I"$legacy/solaris/native/java/io" -I"$zip/zlib")
-    defines+=(-DUSE_MMAP -DHAVE_UNISTD_H)
+    defines+=(-DHAVE_UNISTD_H)
+    if [[ $platform == linux ]]; then
+        defines+=(-DUSE_MMAP)
+    fi
 fi
 
 cd "$work/source"
@@ -55,7 +88,7 @@ module_sources=("${classes[@]/#/java.base/}")
 "$jdk/bin/javac" --patch-module java.base=java.base -implicit:none -XDignore.symbol.file \
     -h "$work/headers" -d "$work/classes" "${module_sources[@]}"
 
-"${CC:-cc}" -std=c99 -fPIC -g -O1 -shared "${defines[@]}" "${includes[@]}" \
+"${CC:-cc}" -std=c99 -fPIC -g -O1 "${link_options[@]}" "${defines[@]}" "${includes[@]}" \
     "$repo/src/libnio/jni_onload.c" "${sources[@]}" -L"$baseline" "${dependencies[@]}" \
-    -Wl,-z,defs '-Wl,-rpath,$ORIGIN' -o "$work/lib$library.so"
-printf '%s\n' "$work/lib$library.so"
+    -o "$work/$binary"
+printf '%s\n' "$work/$binary"
