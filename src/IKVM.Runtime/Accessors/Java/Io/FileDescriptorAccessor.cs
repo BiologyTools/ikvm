@@ -2,6 +2,7 @@
 using System.IO;
 using System.Net.Sockets;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -24,6 +25,8 @@ namespace IKVM.Runtime.Accessors.Java.Io
 
         FieldAccessor<object, Stream> stream;
         FieldAccessor<object, long> ptr;
+        FieldAccessor<object, int> unixFd;
+        readonly string descriptorField;
         PropertyAccessor<object, int> fd;
         PropertyAccessor<object, long> handle;
         MethodAccessor<Func<object>> init;
@@ -36,7 +39,10 @@ namespace IKVM.Runtime.Accessors.Java.Io
         public FileDescriptorAccessor(AccessorTypeResolver resolver) :
             base(resolver, "java.io.FileDescriptor")
         {
-
+            if (Type.GetField(nameof(ptr), BindingFlags.Instance | BindingFlags.NonPublic) != null)
+                descriptorField = nameof(ptr);
+            else
+                descriptorField = RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? nameof(handle) : nameof(fd);
         }
 
         /// <summary>
@@ -70,19 +76,23 @@ namespace IKVM.Runtime.Accessors.Java.Io
         /// </summary>
         public void SetStream(object self, Stream value) => GetField(ref stream, nameof(stream)).SetValue(self, value);
 
-        // The Windows OpenJDK 11 descriptor uses its native handle field for file I/O.
-        FieldAccessor<object, long> Ptr => ptr ?? GetField(ref ptr,
-            Type.GetField(nameof(ptr), BindingFlags.Instance | BindingFlags.NonPublic) != null ? nameof(ptr) : nameof(handle));
-
         /// <summary>
         /// Gets the value for the 'ptr' field.
         /// </summary>
-        public long GetPtr(object self) => Ptr.GetValue(self);
+        public long GetPtr(object self) => descriptorField == nameof(fd)
+            ? GetField(ref unixFd, nameof(fd)).GetValue(self)
+            : GetField(ref ptr, descriptorField).GetValue(self);
 
         /// <summary>
         /// Sets the value for the 'ptr' field.
         /// </summary>
-        public void SetPtr(object self, long value) => Ptr.SetValue(self, value);
+        public void SetPtr(object self, long value)
+        {
+            if (descriptorField == nameof(fd))
+                GetField(ref unixFd, nameof(fd)).SetValue(self, checked((int)value));
+            else
+                GetField(ref ptr, descriptorField).SetValue(self, value);
+        }
 
         /// <summary>
         /// Gets the value for the 'fd' property.

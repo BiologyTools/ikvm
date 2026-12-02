@@ -68,6 +68,12 @@ namespace IKVM.Runtime
             [DllImport("ikvm", SetLastError = false)]
             internal static unsafe extern int IKVM_sig_set_chld_action(void* sig);
 
+            [DllImport("ikvm")]
+            internal static extern int IKVM_fd_is_append(int fd);
+
+            [DllImport("ikvm", SetLastError = true)]
+            internal static extern int IKVM_fd_close(int fd);
+
         }
 
         /// <summary>
@@ -187,6 +193,10 @@ namespace IKVM.Runtime
         /// <param name="path"></param>
         /// <returns></returns>
         public nint dl_open(string path) => Externs.IKVM_dl_open(path);
+
+        internal bool IsUnixFileAppend(int fd) => Externs.IKVM_fd_is_append(fd) != 0;
+
+        internal int CloseUnixFile(int fd) => Externs.IKVM_fd_close(fd);
 
         /// <summary>
         /// Invokes the 'dl_sym' function.

@@ -96,6 +96,9 @@ namespace IKVM.Java.Externs.jdk.@internal.misc
 
         public static byte getByte(object self, object target, long offset) => LegacyUnsafe.getByte(self, target, offset);
 
+        public static void putByte(object self, object target, long offset, byte value) =>
+            LegacyUnsafe.putByte(self, target, offset, value);
+
         public static int getInt(object self, object target, long offset) => LegacyUnsafe.getInt(self, target, offset);
 
         public static long getLong(object self, object target, long offset) => LegacyUnsafe.getLong(self, target, offset);

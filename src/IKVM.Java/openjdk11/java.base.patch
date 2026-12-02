@@ -358,34 +358,6 @@ diff --git a/java/io/FileDescriptor.java b/java/io/FileDescriptor.java
      private Closeable parent;
      private List<Closeable> otherParents;
      private boolean closed;
-@@ -130,14 +134,12 @@ public final class FileDescriptor {
-
-     /**
-      * Used for standard input, output, and error only.
--     * For Windows the corresponding handle is initialized.
--     * For Unix the append mode is cached.
-+     * Initialize the Windows handle. The append flag defaults to false on Windows.
-      * @param fd the raw fd number (0, 1, 2)
-      */
-     private FileDescriptor(int fd) {
-         this.fd = fd;
-         this.handle = getHandle(fd);
--        this.append = getAppend(fd);
-     }
-
-     /**
-@@ -215,11 +217,6 @@ public final class FileDescriptor {
-      */
-     private static native long getHandle(int d);
-
--    /**
--     * Returns true, if the file was opened for appending.
--     */
--    private static native boolean getAppend(int fd);
--
-     /**
-      * Set the fd.
-      * Used on Unix and for sockets on Windows and Unix.
 diff --git a/java/lang/System.java b/java/lang/System.java
 --- a/java/lang/System.java
 +++ b/java/lang/System.java
@@ -431,6 +403,30 @@ diff --git a/java/lang/System.java b/java/lang/System.java
 
      /* The security manager for the system.
       */
+@@ -1991,10 +2009,7 @@ public final class System {
+         setOut0(newPrintStream(fdOut, props.getProperty("sun.stdout.encoding")));
+         setErr0(newPrintStream(fdErr, props.getProperty("sun.stderr.encoding")));
+-
+-        // Setup Java signal handlers for HUP, TERM, and INT (where available).
+-        Terminator.setup();
+-
++
+         // Initialize any miscellaneous operating system settings that need to be
+         // set for the class libraries. Currently this is no-op everywhere except
+         // for Windows where the process-wide error mode is set before the java.io
+         // classes are used.
+@@ -2008,6 +2023,9 @@ public final class System {
+         // register shared secrets
+         setJavaLangAccess();
+-
++
+         ClassLoader.initLibraryPaths();
+-
++
++        // Signal handlers can initialize method handles and the bootstrap loader on Unix.
++        Terminator.setup();
++
+         // Subsystems that are invoked during initialization can invoke
 diff --git a/java/security/ProtectionDomain.java b/java/security/ProtectionDomain.java
 --- a/java/security/ProtectionDomain.java
 +++ b/java/security/ProtectionDomain.java
@@ -565,6 +561,22 @@ diff --git a/java/security/ProtectionDomain.java b/java/security/ProtectionDomai
 
          PermissionCollection perms =
              java.security.AccessController.doPrivileged
+diff --git a/jdk/internal/loader/BootLoader.java b/jdk/internal/loader/BootLoader.java
+--- a/jdk/internal/loader/BootLoader.java
++++ b/jdk/internal/loader/BootLoader.java
+@@ -112,10 +112,8 @@ public class BootLoader {
+     /**
+      * Loads the Class object with the given name defined to the boot loader.
+      */
+-    public static Class<?> loadClassOrNull(String name) {
+-        return ClassLoaders.bootLoader().loadClassOrNull(name);
+-    }
+-
++    public static native Class<?> loadClassOrNull(String name);
++
+     /**
+      * Loads the Class object with the given name in the given module
+      * defined to the boot loader. Returns {@code null} if not found.
 diff --git a/jdk/internal/misc/Signal.java b/jdk/internal/misc/Signal.java
 --- a/jdk/internal/misc/Signal.java
 +++ b/jdk/internal/misc/Signal.java

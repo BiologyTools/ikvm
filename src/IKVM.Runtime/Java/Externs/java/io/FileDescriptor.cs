@@ -96,6 +96,18 @@ namespace IKVM.Java.Externs.java.io
         public static long getHandle(int fd) => RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? GetWindowsStandardHandle(fd) : -1;
 
         /// <summary>
+        /// Returns the append mode of a Java 11 standard descriptor on Unix.
+        /// </summary>
+        public static bool getAppend(int fd)
+        {
+#if FIRST_PASS
+            throw new NotImplementedException();
+#else
+            return !RuntimeInformation.IsOSPlatform(OSPlatform.Windows) && LibIkvm.Instance.IsUnixFileAppend(fd);
+#endif
+        }
+
+        /// <summary>
         /// Implements the native method 'setHandle'.
         /// </summary>
         /// <param name="self"></param>
@@ -106,7 +118,7 @@ namespace IKVM.Java.Externs.java.io
         }
 
         /// <summary>
-        /// Closes a Java 11 Windows descriptor after clearing its handle or managed stream.
+        /// Closes a Java 11 descriptor after clearing its native descriptor or managed stream.
         /// </summary>
         public static void close0(object self)
         {
@@ -130,9 +142,19 @@ namespace IKVM.Java.Externs.java.io
                         throw new global::java.io.IOException(e.Message);
                     }
                 }
-                else if (handle != -1 && CloseHandle((IntPtr)handle) == false)
+                else if (handle != -1)
                 {
-                    throw new global::java.io.IOException(new Win32Exception(Marshal.GetLastWin32Error()).Message);
+                    var windows = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
+                    var closed = windows ? CloseHandle((IntPtr)handle) : LibIkvm.Instance.CloseUnixFile((int)handle) == 0;
+                    if (!closed)
+                    {
+                        var error = Marshal.GetLastWin32Error();
+                        // Failure to redirect a standard Unix stream leaves its descriptor open.
+                        if (!windows && handle is >= 0 and <= 2)
+                            FileDescriptorAccessor.SetPtr(self, handle);
+
+                        throw new global::java.io.IOException(new Win32Exception(error).Message);
+                    }
                 }
             }
 #endif

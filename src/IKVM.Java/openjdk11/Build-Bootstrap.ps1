@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)] [string] $OutputDirectory,
-    [Parameter(Mandatory)] [string] $WindowsJavaBuildDirectory,
+    [Parameter(Mandatory)] [Alias('WindowsJavaBuildDirectory')] [string] $JavaBuildDirectory,
     [Parameter(Mandatory)] [string] $CompilerPath,
     [Parameter(Mandatory)] [string] $RuntimeReference,
     [Parameter(Mandatory)] [string] $FrameworkReferenceDirectory,
@@ -15,10 +15,13 @@ $jdk = (Resolve-Path -LiteralPath $JdkHome).Path
 if (!(Select-String -LiteralPath (Join-Path $jdk 'release') -Pattern '^JAVA_VERSION="11(?:[.+-]|")' -Quiet)) {
     throw "Expected an OpenJDK 11 home with sources and JMODs at $jdk."
 }
-$javaBuild = (Resolve-Path -LiteralPath $WindowsJavaBuildDirectory).Path
+$javaBuild = (Resolve-Path -LiteralPath $JavaBuildDirectory).Path
 $compiler = (Resolve-Path -LiteralPath $CompilerPath).Path
 $runtime = (Resolve-Path -LiteralPath $RuntimeReference).Path
 $framework = (Resolve-Path -LiteralPath $FrameworkReferenceDirectory).Path
+$exeSuffix = if ([IO.Path]::DirectorySeparatorChar -eq '\') { '.exe' } else { '' }
+$javac = Join-Path $jdk "bin/javac$exeSuffix"
+$jar = Join-Path $jdk "bin/jar$exeSuffix"
 $legacyClasses = Join-Path $javaBuild 'classes'
 $output = (New-Item -ItemType Directory -Force $OutputDirectory).FullName
 $work = (New-Item -ItemType Directory (Join-Path $output ([Guid]::NewGuid().ToString('N')))).FullName
@@ -26,10 +29,11 @@ $sources = (New-Item -ItemType Directory "$work/sources").FullName
 $overlays = (New-Item -ItemType Directory "$work/classes").FullName
 $threadSources = (New-Item -ItemType Directory "$work/thread-source").FullName
 $threadClasses = (New-Item -ItemType Directory "$work/thread-classes").FullName
-Copy-Item -LiteralPath "$repository/src/IKVM.Java/local/java/lang/Thread.java" -Destination $threadSources
+$threadSource = [IO.File]::ReadAllText("$repository/src/IKVM.Java/local/java/lang/Thread.java")
+[IO.File]::WriteAllText("$threadSources/Thread.java", $threadSource.Replace("`r`n", "`n"))
 
 $files = @('java/lang/Class.java', 'java/lang/ClassLoader.java', 'java/lang/System.java', 'java/lang/reflect/Method.java', 'java/io/FileDescriptor.java',
-    'java/security/AccessController.java', 'java/security/ProtectionDomain.java', 'jdk/internal/misc/Signal.java')
+    'java/security/AccessController.java', 'java/security/ProtectionDomain.java', 'jdk/internal/loader/BootLoader.java', 'jdk/internal/misc/Signal.java')
 $sourceArchive = [IO.Compression.ZipFile]::OpenRead((Join-Path $jdk 'lib/src.zip'))
 try {
     foreach ($file in $files) {
@@ -63,7 +67,11 @@ foreach ($file in $helperClasses) {
     Copy-Item -LiteralPath (Join-Path $legacyClasses $file) -Destination $target
 }
 
-$responseFile = Join-Path $javaBuild 'IKVM.Java.runtime.win.javac.rsp'
+$responseFiles = @(Get-ChildItem -LiteralPath $javaBuild -File -Filter 'IKVM.Java.runtime.*.javac.rsp')
+if ($responseFiles.Count -ne 1) {
+    throw "Expected one IKVM.Java.runtime.*.javac.rsp in $javaBuild. Pass a platform-specific baseline Java build directory."
+}
+$responseFile = $responseFiles[0].FullName
 $response = Get-Content -LiteralPath $responseFile
 $bootClasspath = [Array]::IndexOf($response, '-bootclasspath')
 if ($bootClasspath -lt 0 -or $bootClasspath + 1 -ge $response.Count) {
@@ -80,7 +88,7 @@ $modulePath = (@($sources) + $stubs) -join [IO.Path]::PathSeparator
 $stringInterop = Join-Path $sources 'java/lang/StringInterop.java'
 Copy-Item -LiteralPath "$PSScriptRoot/java/lang/StringInterop.java" -Destination $stringInterop
 $javaFiles = @($files | ForEach-Object { Join-Path $sources $_ }) + $stringInterop
-& "$jdk/bin/javac.exe" --patch-module "java.base=$modulePath" -implicit:none '-XDignore.symbol.file' -d $overlays @javaFiles
+& $javac --patch-module "java.base=$modulePath" -implicit:none '-XDignore.symbol.file' -d $overlays @javaFiles
 if ($LASTEXITCODE -ne 0) { throw "The OpenJDK class patches did not compile. Sources are in $sources." }
 
 # IKVM's managed Thread implementation still uses the Java 8 class and stub APIs.
@@ -90,11 +98,11 @@ $threadArgs = @('-source', '8', '-target', '8', '-encoding', 'UTF-8', '-paramete
     '-bootclasspath', ('"{0}"' -f $threadBootClasspath), '-d', ('"{0}"' -f $threadClasses.Replace('\', '/')),
     ('"{0}/Thread.java"' -f $threadSources.Replace('\', '/')))
 [IO.File]::WriteAllLines($threadResponse, [string[]]$threadArgs)
-& "$jdk/bin/javac.exe" "@$threadResponse"
+& $javac "@$threadResponse"
 if ($LASTEXITCODE -ne 0) { throw "The IKVM Thread source patch did not compile. Sources are in $threadSources." }
 
 $helperJar = Join-Path $work 'ikvm-support.jar'
-& "$jdk/bin/jar.exe" --create --file $helperJar -C $legacyClasses ikvm
+& $jar --create --file $helperJar -C $legacyClasses ikvm
 if ($LASTEXITCODE -ne 0) { throw "Could not package existing IKVM helper classes into $helperJar." }
 
 [xml]$map = Get-Content -LiteralPath "$repository/src/IKVM.Java/map.xml" -Raw
@@ -148,7 +156,12 @@ $javaAssembly = Join-Path $work 'IKVM.Java.dll'
 $options = @('-bootstrap', '-nostdlib', '-strictfinalfieldsemantics', '-target:library', '-assembly:IKVM.Java', "-version:$version",
     "-out:$javaAssembly", "-keyfile:$repository/ikvm.snk", "-runtime:$runtime", "-reference:$runtime",
     "-assemblyattributes:$legacyClasses/__AssemblyInfo.class", "-lib:$framework", "-remap:$remap")
-& $compiler @options @references $helperJar @helpers @patchedClasses @patchedThread "$jdk/jmods/java.base.jmod" *> "$work/ikvmc.log"
+$compilerArgs = $options + $references + @($helperJar) + $helpers + $patchedClasses + $patchedThread + @("$jdk/jmods/java.base.jmod")
+if ([IO.Path]::GetExtension($compiler) -eq '.dll') {
+    dotnet $compiler @compilerArgs *> "$work/ikvmc.log"
+} else {
+    & $compiler @compilerArgs *> "$work/ikvmc.log"
+}
 if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $javaAssembly -PathType Leaf)) {
     throw "The bootstrap import did not produce an assembly. See $work/ikvmc.log."
 }

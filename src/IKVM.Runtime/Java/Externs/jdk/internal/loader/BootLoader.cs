@@ -13,6 +13,14 @@ namespace IKVM.Java.Externs.jdk.@internal.loader
         static ModuleAccessor moduleAccessor;
 #endif
 
+        public static global::java.lang.Class loadClassOrNull(string name)
+        {
+            if (string.IsNullOrEmpty(name) || name[0] == '[' || name.IndexOf('/') >= 0)
+                return null;
+
+            return IKVM.Java.Externs.java.lang.ClassLoader.findBootstrapClass(null, name);
+        }
+
         public static void setBootLoaderUnnamedModule0(object module)
         {
 #if FIRST_PASS
