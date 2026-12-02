@@ -1,0 +1,188 @@
+name: Experimental OpenJDK 11 bootstrap smoke
+
+on:
+  push:
+    branches: [codex/openjdk11-java-base]
+    paths:
+      - .github/workflows/openjdk11-bootstrap-smoke.yml
+      - Directory.Build.*
+      - ext/openjdk
+      - src/IKVM.Java/**
+      - src/IKVM.Java.runtime.linux/**
+      - src/IKVM.MSBuild/**
+      - src/IKVM.Runtime/**
+      - src/IKVM.Tools.Importer/**
+      - src/ikvmc/**
+      - src/ikvmstub/**
+      - src/java/**
+      - src/libikvm/**
+
+permissions:
+  contents: read
+
+env:
+  JDK_VERSION: '11.0.31+11'
+  BASELINE_VERSION: '8.15.0'
+  DOTNET_ROLL_FORWARD: Major
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Fetch the pinned OpenJDK 8 sources
+        run: git submodule update --init --depth 1 ext/openjdk
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '8.0.472+8'
+      - name: Locate JDK 8 for rmic
+        run: printf 'RMI_JDK=%s\n' "$JAVA_HOME" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ env.JDK_VERSION }}
+      - name: Build the experimental compiler, launcher, and baseline helpers
+        shell: bash
+        run: |
+          set -euo pipefail
+          props=(-p:IkvmFastLocalBuild=true -p:IkvmLocalRuntimes=linux-x64 -p:RuntimeIdentifiers=linux-x64
+            -p:SelfContained=false -p:PublishReadyToRun=false -p:RmiCompilerJdkPath="$RMI_JDK")
+          dotnet build src/ikvmc/ikvmc.csproj -c Release -f net10.0 -r linux-x64 "${props[@]}" -clp:ErrorsOnly
+          dotnet build src/ikvmstub/ikvmstub.csproj -c Release -f net10.0 -r linux-x64 "${props[@]}" -clp:ErrorsOnly
+          dotnet msbuild src/IKVM.Java.runtime.linux/IKVM.Java.runtime.linux.ikvmproj -restore -target:CompileJava \
+            -p:Configuration=Release -p:TargetFramework=net8.0 "${props[@]}" -clp:ErrorsOnly
+          dotnet build src/java/java.csproj -c Release -f net8.0 -r linux-x64 \
+            -p:IkvmBuildJavaLinuxRuntime=false "${props[@]}" -clp:ErrorsOnly
+      - name: Stage portable bootstrap inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          bundle="$RUNNER_TEMP/ikvm11-inputs"
+          helpers=src/IKVM.Java.runtime.linux/obj/linux/Release/net8.0
+          rsp=IKVM.Java.runtime.linux.javac.rsp
+          mkdir -p "$bundle/helpers/stubs" "$bundle/launcher"
+          cp -a "$helpers/classes" "$bundle/helpers/"
+          cp -a src/ikvmc/bin/Release/net10.0/linux-x64 "$bundle/compiler"
+          launcher=src/java/bin/Release/net8.0/linux-x64
+          cp "$launcher/"*.dll "$launcher/java.deps.json" "$launcher/java.runtimeconfig.json" "$bundle/launcher/"
+          cp src/IKVM.Runtime-ref/bin/Release/net8.0/IKVM.Runtime.dll "$bundle/runtime-reference.dll"
+
+          classpath=$(awk '$0 == "-bootclasspath" { getline; print; exit }' "$helpers/$rsp")
+          classpath=${classpath#\"}
+          classpath=${classpath%\"}
+          test -n "$classpath"
+          IFS=: read -r -a stubs <<< "$classpath"
+          portable=()
+          for stub in "${stubs[@]}"; do
+            cp "$stub" "$bundle/helpers/stubs/"
+            portable+=("helpers/stubs/$(basename "$stub")")
+          done
+          (IFS=:; printf '%s\n' '-bootclasspath' "\"${portable[*]}\"" > "$bundle/helpers/$rsp")
+          tar -czf "$RUNNER_TEMP/ikvm11-inputs.tar.gz" -C "$bundle" .
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ikvm11-bootstrap-inputs
+          path: ${{ runner.temp }}/ikvm11-inputs.tar.gz
+          if-no-files-found: error
+
+  smoke:
+    name: OpenJDK 11 smoke (${{ matrix.rid }})
+    needs: build
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            rid: linux-x64
+          - runner: macos-26-intel
+            rid: osx-x64
+          - runner: macos-26
+            rid: osx-arm64
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Fetch the pinned OpenJDK 8 sources
+        run: git submodule update --init --depth 1 ext/openjdk
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ env.JDK_VERSION }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: ikvm11-bootstrap-inputs
+          path: ${{ runner.temp }}
+      - name: Build the host java.base and run both smoke JARs
+        shell: bash
+        env:
+          RID: ${{ matrix.rid }}
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/ikvm11"
+          mkdir -p "$work/inputs" "$work/sources" "$work/baseline" "$work/launcher"
+          tar -xzf "$RUNNER_TEMP/ikvm11-inputs.tar.gz" -C "$work/inputs"
+          curl --fail --location --silent --show-error --retry 3 \
+            https://codeload.github.com/openjdk/jdk11u/tar.gz/refs/tags/jdk-11.0.31%2B11 -o "$work/openjdk11.tar.gz"
+          tar -xzf "$work/openjdk11.tar.gz" -C "$work/sources" --strip-components=1
+          package="ikvm.image.runtime.$RID"
+          curl --fail --location --silent --show-error --retry 3 \
+            "https://api.nuget.org/v3-flatcontainer/$package/$BASELINE_VERSION/$package.$BASELINE_VERSION.nupkg" \
+            -o "$work/baseline.nupkg"
+          unzip -q "$work/baseline.nupkg" -d "$work/baseline"
+          baseline="$work/baseline/ikvm/any/$RID"
+          cp -a "$work/inputs/launcher/." "$work/launcher/"
+          cli="$work/inputs/compiler/ikvmc.dll"
+          for ref_pack in "${DOTNET_ROOT:?}"/packs/Microsoft.NETCore.App.Ref/8.*/ref/net8.0; do :; done
+          test -d "$ref_pack"
+          for apphost in "$DOTNET_ROOT/packs/Microsoft.NETCore.App.Host.$RID"/10.*/runtimes/"$RID"/native/apphost; do :; done
+          test -f "$apphost"
+
+          probe="$GITHUB_WORKSPACE/src/IKVM.Java/openjdk11"
+          cd "$work/inputs"
+          candidate=$(IKVM_REF_PACK="$ref_pack" pwsh -NoLogo -NoProfile -Command '
+            $ErrorActionPreference = "Stop"
+            $candidate = & "$env:GITHUB_WORKSPACE/src/IKVM.Java/openjdk11/Build-Bootstrap.ps1" `
+              -OutputDirectory "$env:RUNNER_TEMP/ikvm11/bootstrap" -JavaBuildDirectory ./helpers `
+              -CompilerPath ./compiler/ikvmc.dll -RuntimeReference ./runtime-reference.dll `
+              -FrameworkReferenceDirectory $env:IKVM_REF_PACK
+            $candidate.FullName')
+          cp "$candidate" "$work/launcher/IKVM.Java.dll"
+
+          IKVM_APPHOST="$apphost" IKVM_LAUNCHER="$work/launcher" pwsh -NoLogo -NoProfile -Command '
+            $ErrorActionPreference = "Stop"
+            $sdk = Join-Path $env:DOTNET_ROOT "sdk/$(dotnet --version)"
+            Add-Type -Path "$sdk/Microsoft.NET.HostModel.dll"
+            $writer = [Microsoft.NET.HostModel.AppHost.HostWriter].GetMethod("CreateAppHost")
+            $inputs = [object[]]@($env:IKVM_APPHOST, "$env:IKVM_LAUNCHER/java", "java.dll")
+            foreach ($parameter in ($writer.GetParameters() | Select-Object -Skip 3)) {
+              $inputs += ,$parameter.DefaultValue
+            }
+            $writer.Invoke($null, $inputs)'
+          chmod +x "$work/launcher/java"
+
+          shim=("$GITHUB_WORKSPACE/src/libikvm/"{fd,dl,sig}.c)
+          if [[ $RID == linux-* ]]; then
+            cc -DLINUX -fPIC -shared "${shim[@]}" -ldl -pthread -o "$work/launcher/libikvm.so"
+          else
+            cc -DMACOSX -fPIC -dynamiclib "${shim[@]}" -o "$work/launcher/libikvm.dylib"
+            codesign --force --sign - "$work/launcher/java"
+          fi
+          bash "$probe/Test-UnixBootstrap.sh" "$work/launcher" "$baseline" "$work/sources" \
+            "$cli" "$ref_pack" "$work/smoke"

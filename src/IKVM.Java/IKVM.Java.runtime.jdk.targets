@@ -1593,16 +1593,19 @@ File.WriteAllLines(Path, File.ReadAllLines(Path).TakeWhile(i => i.Contains("#BIN
             <_BreakIteratorOutputArg Remove="@(_BreakIteratorOutputArg)" />
             <_BreakIteratorOutputArg Include="$(BreakIteratorOutputPath)$(BreakIteratorPackage)" />
         </ItemGroup>
+        <PropertyGroup>
+            <_BreakIteratorPatchModule>java.base=$(JdkBuildToolsOutputPath)$([System.IO.Path]::PathSeparator)$([System.IO.Path]::Combine('$(BreakIteratorOutputPath)', '.'))</_BreakIteratorPatchModule>
+        </PropertyGroup>
 
         <MakeDir Directories="$(BreakIteratorOutputPath)$(BreakIteratorPackage)" />
-        <Message Text="$(JavaExec) --patch-module java.base=$(JdkBuildToolsOutputPath);@(_BreakIteratorClasspath) -m java.base/build.tools.generatebreakiteratordata.GenerateBreakIteratorData -o @(_BreakIteratorOutputArg) -spec $(UnicodeDataDir)UnicodeData.txt" Condition=" '$(JavaToolsModuleName)' != '' " />
-        <Exec Command="$(JavaExec) --patch-module java.base=$(JdkBuildToolsOutputPath);@(_BreakIteratorClasspath) -m java.base/build.tools.generatebreakiteratordata.GenerateBreakIteratorData -o @(_BreakIteratorOutputArg) -spec $(UnicodeDataDir)UnicodeData.txt" Condition=" '$(JavaToolsModuleName)' != '' " />
+        <Message Text="$(JavaExec) --patch-module &quot;$(_BreakIteratorPatchModule)&quot; -m java.base/build.tools.generatebreakiteratordata.GenerateBreakIteratorData -o @(_BreakIteratorOutputArg) -spec $(UnicodeDataDir)UnicodeData.txt" Condition=" '$(JavaToolsModuleName)' != '' " />
+        <Exec Command="$(JavaExec) --patch-module &quot;$(_BreakIteratorPatchModule)&quot; -m java.base/build.tools.generatebreakiteratordata.GenerateBreakIteratorData -o @(_BreakIteratorOutputArg) -spec $(UnicodeDataDir)UnicodeData.txt" Condition=" '$(JavaToolsModuleName)' != '' " />
         <Message Text="$(JavaExec) -cp $(JdkBuildToolsOutputPath) -Xbootclasspath/p:@(_BreakIteratorClasspath) build.tools.generatebreakiteratordata.GenerateBreakIteratorData -o @(_BreakIteratorOutputArg) -spec $(UnicodeDataDir)UnicodeData.txt" Condition=" '$(JavaToolsModuleName)' == '' " />
         <Exec Command="$(JavaExec) -cp $(JdkBuildToolsOutputPath) -Xbootclasspath/p:@(_BreakIteratorClasspath) build.tools.generatebreakiteratordata.GenerateBreakIteratorData -o @(_BreakIteratorOutputArg) -spec $(UnicodeDataDir)UnicodeData.txt" Condition=" '$(JavaToolsModuleName)' == '' " />
 
         <MakeDir Directories="$(BreakIteratorOutputPath)$(BreakIteratorPackage)\th" />
-        <Message Text="$(JavaExec) --patch-module java.base=$(JdkBuildToolsOutputPath);@(_BreakIteratorClasspath) -m java.base/build.tools.generatebreakiteratordata.GenerateBreakIteratorData -o @(_BreakIteratorOutputArg) -spec $(UnicodeDataDir)UnicodeData.txt -language th" Condition=" '$(JavaToolsModuleName)' != '' " />
-        <Exec Command="$(JavaExec) --patch-module java.base=$(JdkBuildToolsOutputPath);@(_BreakIteratorClasspath) -m java.base/build.tools.generatebreakiteratordata.GenerateBreakIteratorData -o @(_BreakIteratorOutputArg) -spec $(UnicodeDataDir)UnicodeData.txt -language th" Condition=" '$(JavaToolsModuleName)' != '' " />
+        <Message Text="$(JavaExec) --patch-module &quot;$(_BreakIteratorPatchModule)&quot; -m java.base/build.tools.generatebreakiteratordata.GenerateBreakIteratorData -o @(_BreakIteratorOutputArg) -spec $(UnicodeDataDir)UnicodeData.txt -language th" Condition=" '$(JavaToolsModuleName)' != '' " />
+        <Exec Command="$(JavaExec) --patch-module &quot;$(_BreakIteratorPatchModule)&quot; -m java.base/build.tools.generatebreakiteratordata.GenerateBreakIteratorData -o @(_BreakIteratorOutputArg) -spec $(UnicodeDataDir)UnicodeData.txt -language th" Condition=" '$(JavaToolsModuleName)' != '' " />
         <Message Text="$(JavaExec) -cp $(JdkBuildToolsOutputPath) -Xbootclasspath/p:@(_BreakIteratorClasspath) build.tools.generatebreakiteratordata.GenerateBreakIteratorData -o @(_BreakIteratorOutputArg) -spec $(UnicodeDataDir)UnicodeData.txt -language th" Condition=" '$(JavaToolsModuleName)' == '' " />
         <Exec Command="$(JavaExec) -cp $(JdkBuildToolsOutputPath) -Xbootclasspath/p:@(_BreakIteratorClasspath) build.tools.generatebreakiteratordata.GenerateBreakIteratorData -o @(_BreakIteratorOutputArg) -spec $(UnicodeDataDir)UnicodeData.txt -language th" Condition=" '$(JavaToolsModuleName)' == '' " />
 

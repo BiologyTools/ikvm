@@ -62,7 +62,7 @@
         </MSBuild>
         <PropertyGroup>
             <_JavaCompilerPathCandidate Condition=" $([MSBuild]::IsOSUnixLike()) And '$(_JavaCompilerProjectDir)' != '' ">$([System.IO.Path]::GetFullPath('$(_JavaCompilerProjectDir)\javac'))</_JavaCompilerPathCandidate>
-            <_JavaCompilerPathCandidate Condition=" '$(_JavaCompilerProjectDir)' != '' ">$([System.IO.Path]::GetFullPath('$(_JavaCompilerProjectDir)\javac.exe'))</_JavaCompilerPathCandidate>
+            <_JavaCompilerPathCandidate Condition=" !$([MSBuild]::IsOSUnixLike()) And '$(_JavaCompilerProjectDir)' != '' ">$([System.IO.Path]::GetFullPath('$(_JavaCompilerProjectDir)\javac.exe'))</_JavaCompilerPathCandidate>
         </PropertyGroup>
         <Message Text="Building local javac-ref tool project because '$(_JavaCompilerPathCandidate)' does not exist." Importance="high" Condition=" '$(JavaCompilerPath)' == '' And '$(_JavaCompilerProjectDir)' != '' And '$(_JavaCompilerPathCandidate)' != '' And !Exists('$(_JavaCompilerPathCandidate)') " />
         <MSBuild Projects="@(_IkvmToolReference)" Targets="Build" BuildInParallel="$(BuildInParallel)" Properties="%(_IkvmToolReference.SetConfiguration);%(_IkvmToolReference.SetPlatform);%(_IkvmToolReference.SetTargetFramework);%(_IkvmToolReference.SetRuntimeIdentifier)" RemoveProperties="%(_IkvmToolReference.GlobalPropertiesToRemove);$(_GlobalPropertiesToRemoveFromProjectReferences);PublishDir;PublishUrl;Location;DesignTimeBuild;BuildProjectReferences" Condition=" '%(_IkvmToolReference.IsJavaCompiler)' == 'true' And '$(JavaCompilerPath)' == '' And '$(_JavaCompilerProjectDir)' != '' And '$(_JavaCompilerPathCandidate)' != '' And !Exists('$(_JavaCompilerPathCandidate)') " />
@@ -90,7 +90,7 @@
         </MSBuild>
         <PropertyGroup>
             <_IkvmCompilerPathCandidate Condition=" $([MSBuild]::IsOSUnixLike()) And '$(_IkvmCompilerProjectDir)' != '' ">$([System.IO.Path]::GetFullPath('$(_IkvmCompilerProjectDir)\ikvmc'))</_IkvmCompilerPathCandidate>
-            <_IkvmCompilerPathCandidate Condition=" '$(_IkvmCompilerProjectDir)' != '' ">$([System.IO.Path]::GetFullPath('$(_IkvmCompilerProjectDir)\ikvmc.exe'))</_IkvmCompilerPathCandidate>
+            <_IkvmCompilerPathCandidate Condition=" !$([MSBuild]::IsOSUnixLike()) And '$(_IkvmCompilerProjectDir)' != '' ">$([System.IO.Path]::GetFullPath('$(_IkvmCompilerProjectDir)\ikvmc.exe'))</_IkvmCompilerPathCandidate>
         </PropertyGroup>
         <Message Text="Building local ikvmc tool project because '$(_IkvmCompilerPathCandidate)' does not exist." Importance="high" Condition=" '$(IkvmCompilerPath)' == '' And '$(_IkvmCompilerProjectDir)' != '' And '$(_IkvmCompilerPathCandidate)' != '' And !Exists('$(_IkvmCompilerPathCandidate)') " />
         <MSBuild Projects="@(_IkvmToolReference)" Targets="Build" BuildInParallel="$(BuildInParallel)" Properties="%(_IkvmToolReference.SetConfiguration);%(_IkvmToolReference.SetPlatform);%(_IkvmToolReference.SetTargetFramework);%(_IkvmToolReference.SetRuntimeIdentifier)" RemoveProperties="%(_IkvmToolReference.GlobalPropertiesToRemove);$(_GlobalPropertiesToRemoveFromProjectReferences);PublishDir;PublishUrl;Location;DesignTimeBuild;BuildProjectReferences" Condition=" '%(_IkvmToolReference.IsIkvmCompiler)' == 'true' And '$(IkvmCompilerPath)' == '' And '$(_IkvmCompilerProjectDir)' != '' And '$(_IkvmCompilerPathCandidate)' != '' And !Exists('$(_IkvmCompilerPathCandidate)') " />
@@ -118,7 +118,7 @@
         </MSBuild>
         <PropertyGroup>
             <_IkvmExporterPathCandidate Condition=" $([MSBuild]::IsOSUnixLike()) And '$(_IkvmExporterProjectDir)' != '' ">$([System.IO.Path]::GetFullPath('$(_IkvmExporterProjectDir)\ikvmstub'))</_IkvmExporterPathCandidate>
-            <_IkvmExporterPathCandidate Condition=" '$(_IkvmExporterProjectDir)' != '' ">$([System.IO.Path]::GetFullPath('$(_IkvmExporterProjectDir)\ikvmstub.exe'))</_IkvmExporterPathCandidate>
+            <_IkvmExporterPathCandidate Condition=" !$([MSBuild]::IsOSUnixLike()) And '$(_IkvmExporterProjectDir)' != '' ">$([System.IO.Path]::GetFullPath('$(_IkvmExporterProjectDir)\ikvmstub.exe'))</_IkvmExporterPathCandidate>
         </PropertyGroup>
         <Message Text="Building local ikvmstub tool project because '$(_IkvmExporterPathCandidate)' does not exist." Importance="high" Condition=" '$(IkvmExporterPath)' == '' And '$(_IkvmExporterProjectDir)' != '' And '$(_IkvmExporterPathCandidate)' != '' And !Exists('$(_IkvmExporterPathCandidate)') " />
         <MSBuild Projects="@(_IkvmToolReference)" Targets="Build" BuildInParallel="$(BuildInParallel)" Properties="%(_IkvmToolReference.SetConfiguration);%(_IkvmToolReference.SetPlatform);%(_IkvmToolReference.SetTargetFramework);%(_IkvmToolReference.SetRuntimeIdentifier)" RemoveProperties="%(_IkvmToolReference.GlobalPropertiesToRemove);$(_GlobalPropertiesToRemoveFromProjectReferences);PublishDir;PublishUrl;Location;DesignTimeBuild;BuildProjectReferences" Condition=" '%(_IkvmToolReference.IsIkvmExporter)' == 'true' And '$(IkvmExporterPath)' == '' And '$(_IkvmExporterProjectDir)' != '' And '$(_IkvmExporterPathCandidate)' != '' And !Exists('$(_IkvmExporterPathCandidate)') " />
