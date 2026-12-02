@@ -61,8 +61,7 @@ jobs:
           dotnet build src/ikvmstub/ikvmstub.csproj -c Release -f net10.0 -r linux-x64 "${props[@]}" -clp:ErrorsOnly
           dotnet msbuild src/IKVM.Java.runtime.linux/IKVM.Java.runtime.linux.ikvmproj -restore -target:CompileJava \
             -p:Configuration=Release -p:TargetFramework=net8.0 "${props[@]}" -clp:ErrorsOnly
-          dotnet build src/java/java.csproj -c Release -f net8.0 -r linux-x64 \
-            -p:IkvmBuildJavaLinuxRuntime=false "${props[@]}" -clp:ErrorsOnly
+          dotnet build src/IKVM.Java/openjdk11/BootstrapLauncher.csproj -c Release "${props[@]}" -clp:ErrorsOnly
       - name: Stage portable bootstrap inputs
         shell: bash
         run: |
@@ -73,9 +72,10 @@ jobs:
           mkdir -p "$bundle/helpers/stubs" "$bundle/launcher"
           cp -a "$helpers/classes" "$bundle/helpers/"
           cp -a src/ikvmc/bin/Release/net10.0/linux-x64 "$bundle/compiler"
-          launcher=src/java/bin/Release/net8.0/linux-x64
+          launcher=src/IKVM.Java/openjdk11/bin/Release/net8.0
           cp "$launcher/"*.dll "$launcher/java.deps.json" "$launcher/java.runtimeconfig.json" "$bundle/launcher/"
-          cp src/IKVM.Runtime-ref/bin/Release/net8.0/IKVM.Runtime.dll "$bundle/runtime-reference.dll"
+          mkdir "$bundle/runtime-reference"
+          cp src/IKVM.Runtime-ref/bin/Release/net8.0/IKVM.Runtime.dll "$bundle/runtime-reference/"
 
           classpath=$(awk '$0 == "-bootclasspath" { getline; print; exit }' "$helpers/$rsp")
           classpath=${classpath#\"}
@@ -155,19 +155,20 @@ jobs:
           test -f "$apphost"
 
           probe="$GITHUB_WORKSPACE/src/IKVM.Java/openjdk11"
+          sdk_version=$(dotnet --version)
           cd "$work/inputs"
           candidate=$(IKVM_REF_PACK="$ref_pack" pwsh -NoLogo -NoProfile -Command '
             $ErrorActionPreference = "Stop"
             $candidate = & "$env:GITHUB_WORKSPACE/src/IKVM.Java/openjdk11/Build-Bootstrap.ps1" `
               -OutputDirectory "$env:RUNNER_TEMP/ikvm11/bootstrap" -JavaBuildDirectory ./helpers `
-              -CompilerPath ./compiler/ikvmc.dll -RuntimeReference ./runtime-reference.dll `
+              -CompilerPath ./compiler/ikvmc.dll -RuntimeReference ./runtime-reference/IKVM.Runtime.dll `
               -FrameworkReferenceDirectory $env:IKVM_REF_PACK
             $candidate.FullName')
           cp "$candidate" "$work/launcher/IKVM.Java.dll"
 
-          IKVM_APPHOST="$apphost" IKVM_LAUNCHER="$work/launcher" pwsh -NoLogo -NoProfile -Command '
+          IKVM_SDK_VERSION="$sdk_version" IKVM_APPHOST="$apphost" IKVM_LAUNCHER="$work/launcher" pwsh -NoLogo -NoProfile -Command '
             $ErrorActionPreference = "Stop"
-            $sdk = Join-Path $env:DOTNET_ROOT "sdk/$(dotnet --version)"
+            $sdk = Join-Path $env:DOTNET_ROOT "sdk/$env:IKVM_SDK_VERSION"
             Add-Type -Path "$sdk/Microsoft.NET.HostModel.dll"
             $writer = [Microsoft.NET.HostModel.AppHost.HostWriter].GetMethod("CreateAppHost")
             $inputs = [object[]]@($env:IKVM_APPHOST, "$env:IKVM_LAUNCHER/java", "java.dll")

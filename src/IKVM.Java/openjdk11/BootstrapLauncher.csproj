@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net8.0</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <AssemblyName>java</AssemblyName>
+        <UseAppHost>false</UseAppHost>
+        <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    </PropertyGroup>
+    <ItemGroup>
+        <Compile Include="../../java/Program.cs" />
+        <ProjectReference Include="../../IKVM.Runtime/IKVM.Runtime.csproj" />
+        <!-- Give the host a dependency entry for the DLL supplied by each smoke job. -->
+        <Reference Include="IKVM.Java" HintPath="../bin/ref/$(Configuration)/net8.0/IKVM.Java.dll" Private="true" />
+    </ItemGroup>
+</Project>
