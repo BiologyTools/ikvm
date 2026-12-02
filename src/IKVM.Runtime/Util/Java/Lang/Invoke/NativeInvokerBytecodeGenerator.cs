@@ -58,6 +58,11 @@ namespace IKVM.Runtime.Util.Java.Lang.Invoke
             return null;
         }
 
+        public static MemberName generateCustomizedCode(LambdaForm form, MethodType invokerType, string name)
+        {
+            return null;
+        }
+
 #else
 
         readonly RuntimeContext context;
@@ -101,7 +106,7 @@ namespace IKVM.Runtime.Util.Java.Lang.Invoke
         /// <param name="invokerType"></param>
         /// <exception cref="ArgumentNullException"></exception>
         /// <exception cref="BailoutException"></exception>
-        NativeInvokerBytecodeGenerator(RuntimeContext context, java.lang.invoke.LambdaForm lambdaForm, global::java.lang.invoke.MethodType invokerType)
+        NativeInvokerBytecodeGenerator(RuntimeContext context, java.lang.invoke.LambdaForm lambdaForm, global::java.lang.invoke.MethodType invokerType, string lambdaName)
         {
             this.context = context ?? throw new ArgumentNullException(nameof(context));
             this.lambdaForm = lambdaForm;
@@ -115,7 +120,7 @@ namespace IKVM.Runtime.Util.Java.Lang.Invoke
             var paramTypes = MethodHandleUtil.GetParameterTypes(typeof(object[]), mi);
 
             // HACK the code we generate is not verifiable (known issue: locals aren't typed correctly), so we stick the DynamicMethod into mscorlib (a security critical assembly)
-            this.dm = new DynamicMethod(lambdaForm.debugName, mi.ReturnType, paramTypes, typeof(object).Module, true);
+            this.dm = new DynamicMethod(lambdaName, mi.ReturnType, paramTypes, typeof(object).Module, true);
             this.ilgen = context.CodeEmitterFactory.Create(this.dm);
             if (invokerType.parameterCount() > MethodHandleUtil.MaxArity)
             {
@@ -348,16 +353,19 @@ namespace IKVM.Runtime.Util.Java.Lang.Invoke
         /**
          * Generate customized bytecode for a given LambdaForm.
          */
-        public static global::java.lang.invoke.MemberName generateCustomizedCode(java.lang.invoke.LambdaForm form, java.lang.invoke.MethodType invokerType)
+        public static global::java.lang.invoke.MemberName generateCustomizedCode(java.lang.invoke.LambdaForm form, java.lang.invoke.MethodType invokerType) =>
+            generateCustomizedCode(form, invokerType, form.debugName);
+
+        public static global::java.lang.invoke.MemberName generateCustomizedCode(java.lang.invoke.LambdaForm form, java.lang.invoke.MethodType invokerType, string name)
         {
             try
             {
                 java.lang.invoke.MemberName memberName = new java.lang.invoke.MemberName();
                 memberName._clazz(JVM.Context.GetOrCreateSingleton(() => new AnonymousClass(JVM.Context)).ClassObject);
-                memberName._name(form.debugName);
+                memberName._name(name);
                 memberName._type(invokerType);
                 memberName._flags(MethodHandleNatives.Constants.MN_IS_METHOD | MethodHandleNatives.Constants.ACC_STATIC | (MethodHandleNatives.Constants.REF_invokeStatic << MethodHandleNatives.Constants.MN_REFERENCE_KIND_SHIFT));
-                memberName.vmtarget = new NativeInvokerBytecodeGenerator(JVM.Context, form, invokerType).generateCustomizedCodeBytes();
+                memberName.vmtarget = new NativeInvokerBytecodeGenerator(JVM.Context, form, invokerType, name).generateCustomizedCodeBytes();
                 return memberName;
             }
 #if DEBUG

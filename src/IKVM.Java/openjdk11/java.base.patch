@@ -75,19 +75,26 @@ diff --git a/java/lang/Class.java b/java/lang/Class.java
 
      /**
       * Returns the module that this class or interface is a member of.
-@@ -859,11 +893,6 @@ public final class Class<T> implements java.io.Serializable,
-     // set by VM
-     private transient Module module;
-
+@@ -854,16 +888,6 @@ public final class Class<T> implements java.io.Serializable,
+      */
+-    public Module getModule() {
+-        return module;
+-    }
+-
+-    // set by VM
+-    private transient Module module;
+-
 -    // Initialized in JVM not by private constructor
 -    // This field is filtered from reflection access, i.e. getDeclaredField
 -    // will throw NoSuchFieldException
 -    private final ClassLoader classLoader;
 -
++    public native Module getModule();
++
      /**
       * Returns an array of {@code TypeVariable} objects that represent the
       * type variables declared by the generic declaration represented by this
-@@ -1148,16 +1177,7 @@ public final class Class<T> implements java.io.Serializable,
+@@ -1148,16 +1172,7 @@ public final class Class<T> implements java.io.Serializable,
       * @see     java.lang.reflect.Array
       * @since 1.1
       */
@@ -105,6 +112,21 @@ diff --git a/java/lang/Class.java b/java/lang/Class.java
 
 
      /**
+@@ -3039,7 +3054,11 @@ public final class Class<T> implements java.io.Serializable,
+         return getReflectionFactory().getExecutableTypeAnnotationBytes(ex);
+     }
+-
+-    native ConstantPool getConstantPool();
+-
++
++    ConstantPool getConstantPool() {
++        return getConstantPool11();
++    }
++
++    private native ConstantPool getConstantPool11();
++
+     //
+     //
 diff --git a/java/lang/ClassLoader.java b/java/lang/ClassLoader.java
 --- a/java/lang/ClassLoader.java
 +++ b/java/lang/ClassLoader.java
@@ -124,6 +146,32 @@ diff --git a/java/lang/ClassLoader.java b/java/lang/ClassLoader.java
      /**
       * Encapsulates the set of parallel capable loader types.
       */
+diff --git a/java/lang/reflect/Method.java b/java/lang/reflect/Method.java
+--- a/java/lang/reflect/Method.java
++++ b/java/lang/reflect/Method.java
+@@ -554,17 +554,15 @@ public final class Method extends Executable {
+            InvocationTargetException
+     {
++        Class<?> caller = Reflection.getCallerClass();
+         if (!override) {
+-            Class<?> caller = Reflection.getCallerClass();
+             checkAccess(caller, clazz,
+                         Modifier.isStatic(modifiers) ? null : obj.getClass(),
+                         modifiers);
+         }
+-        MethodAccessor ma = methodAccessor;             // read volatile
+-        if (ma == null) {
+-            ma = acquireMethodAccessor();
+-        }
+-        return ma.invoke(obj, args);
++        return invokeWithCaller(this, obj, args, caller);
+     }
++
++    private static native Object invokeWithCaller(Method method, Object obj, Object[] args, Class<?> caller);
+-
++
+     /**
+      * Returns {@code true} if this method is a bridge
 diff --git a/java/security/AccessController.java b/java/security/AccessController.java
 --- a/java/security/AccessController.java
 +++ b/java/security/AccessController.java

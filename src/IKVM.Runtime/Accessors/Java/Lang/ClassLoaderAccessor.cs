@@ -13,6 +13,7 @@ namespace IKVM.Runtime.Accessors.Java.Lang
 
         Type javaLangClass;
         Type javaLangClassLoader;
+        Type javaLangModule;
         Type javaSecurityProtectionDomain;
 
         FieldAccessor<object> scl;
@@ -24,6 +25,7 @@ namespace IKVM.Runtime.Accessors.Java.Lang
         MethodAccessor<Func<object, string, object>> loadClassInternal;
         MethodAccessor<Func<object, string, bool>> checkName;
         MethodAccessor<Func<object, string, long>> findNative;
+        MethodAccessor<Func<object, object>> getUnnamedModule;
 
         /// <summary>
         /// Initializes a new instance.
@@ -100,6 +102,9 @@ namespace IKVM.Runtime.Accessors.Java.Lang
         /// <param name="name"></param>
         /// <returns></returns>
         public long InvokeFindNative(object loader, string name) => GetMethod(ref findNative, nameof(findNative), typeof(long), JavaLangClassLoader, typeof(string)).Invoker(loader, name);
+
+        public object InvokeGetUnnamedModule(object loader) =>
+            GetMethod(ref getUnnamedModule, "getUnnamedModule", Resolve(ref javaLangModule, "java.lang.Module")).Invoker(loader);
 
     }
 

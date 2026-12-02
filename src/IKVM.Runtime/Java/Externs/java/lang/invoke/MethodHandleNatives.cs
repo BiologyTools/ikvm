@@ -153,6 +153,18 @@ namespace IKVM.Java.Externs.java.lang.invoke
             throw new NotImplementedException();
         }
 
+        public static global::java.lang.invoke.MemberName resolve(global::java.lang.invoke.MemberName self, global::java.lang.Class caller, bool speculativeResolve)
+        {
+            try
+            {
+                return resolve(self, caller);
+            }
+            catch (global::java.lang.LinkageError) when (speculativeResolve)
+            {
+                return null;
+            }
+        }
+
         public static global::java.lang.invoke.MemberName resolve(global::java.lang.invoke.MemberName self, global::java.lang.Class caller)
         {
 #if !FIRST_PASS

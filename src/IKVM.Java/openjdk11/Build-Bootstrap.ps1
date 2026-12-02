@@ -28,7 +28,7 @@ $threadSources = (New-Item -ItemType Directory "$work/thread-source").FullName
 $threadClasses = (New-Item -ItemType Directory "$work/thread-classes").FullName
 Copy-Item -LiteralPath "$repository/src/IKVM.Java/local/java/lang/Thread.java" -Destination $threadSources
 
-$files = @('java/lang/Class.java', 'java/lang/ClassLoader.java', 'java/lang/System.java', 'java/io/FileDescriptor.java',
+$files = @('java/lang/Class.java', 'java/lang/ClassLoader.java', 'java/lang/System.java', 'java/lang/reflect/Method.java', 'java/io/FileDescriptor.java',
     'java/security/AccessController.java', 'java/security/ProtectionDomain.java', 'jdk/internal/misc/Signal.java')
 $sourceArchive = [IO.Compression.ZipFile]::OpenRead((Join-Path $jdk 'lib/src.zip'))
 try {
@@ -109,6 +109,19 @@ $constructor.SetAttribute('sig', '()V')
 foreach ($member in $stringRemap.DocumentElement.ChildNodes) {
     $null = $stringClass.AppendChild($map.ImportNode($member, $true))
 }
+$lambdaCompiler = $map.SelectSingleNode("//m:class[@name='java.lang.invoke.LambdaForm']/m:method[@name='compileToBytecode']", $namespaces)
+$lambdaCompiler.SetAttribute('sig', '()V')
+$lambdaGeneratorCall = $lambdaCompiler.SelectSingleNode('m:replace-method-call/m:code/m:call', $namespaces)
+$lambdaNameReceiver = $map.CreateElement('ldarg_0', $map.DocumentElement.NamespaceURI)
+$lambdaNameCall = $map.CreateElement('call', $map.DocumentElement.NamespaceURI)
+$lambdaNameCall.SetAttribute('class', 'java.lang.invoke.LambdaForm')
+$lambdaNameCall.SetAttribute('name', 'lambdaName')
+$lambdaNameCall.SetAttribute('sig', '()Ljava.lang.String;')
+$null = $lambdaGeneratorCall.ParentNode.InsertBefore($lambdaNameReceiver, $lambdaGeneratorCall)
+$null = $lambdaGeneratorCall.ParentNode.InsertBefore($lambdaNameCall, $lambdaGeneratorCall)
+$lambdaGeneratorCall.SetAttribute('sig', '(Ljava.lang.invoke.LambdaForm;Ljava.lang.invoke.MethodType;Ljava.lang.String;)Ljava.lang.invoke.MemberName;')
+$pairwiseConversion = $map.SelectSingleNode("//m:class[@name='java.lang.invoke.MethodHandleImpl']/m:method[@name='makePairwiseConvert']", $namespaces)
+$null = $pairwiseConversion.ParentNode.RemoveChild($pairwiseConversion)
 $remap = Join-Path $work 'map.xml'
 $map.Save($remap)
 

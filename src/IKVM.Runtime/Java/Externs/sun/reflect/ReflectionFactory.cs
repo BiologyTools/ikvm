@@ -176,66 +176,66 @@ namespace IKVM.Java.Externs.sun.reflect
             }
 
             [IKVM.Attributes.HideFromJava]
-            public object invoke(object obj, object[] args, global::ikvm.@internal.CallerID callerID)
+            public object invoke(object obj, object[] args, global::ikvm.@internal.CallerID callerID) =>
+                InvokeMethod(mw, obj, args, callerID);
+
+        }
+
+        internal static object InvokeMethod(RuntimeJavaMethod mw, object obj, object[] args, global::ikvm.@internal.CallerID callerID)
+        {
+            try
             {
+                if (!mw.IsStatic && !mw.DeclaringType.IsInstance(obj))
+                {
+                    if (obj == null)
+                        throw new global::java.lang.NullPointerException();
+
+                    throw new global::java.lang.IllegalArgumentException("object is not an instance of declaring class");
+                }
+
                 try
                 {
-                    if (!mw.IsStatic && !mw.DeclaringType.IsInstance(obj))
-                    {
-                        if (obj == null)
-                            throw new global::java.lang.NullPointerException();
-
-                        throw new global::java.lang.IllegalArgumentException("object is not an instance of declaring class");
-                    }
-
-                    try
-                    {
-                        args = ConvertArgs(mw.DeclaringType.ClassLoader, mw.GetParameters(), args);
-                    }
-                    catch (InvalidCastException e)
-                    {
-                        throw new global::java.lang.IllegalArgumentException(e);
-                    }
-                    catch (NullReferenceException e)
-                    {
-                        throw new global::java.lang.IllegalArgumentException(e);
-                    }
-
-                    // if the method is an interface method, we must explicitly run <clinit>,
-                    // because .NET reflection doesn't
-                    if (mw.DeclaringType.IsInterface)
-                        mw.DeclaringType.RunClassInit();
-
-                    if (mw.HasCallerID)
-                        args = ArrayUtil.Concat(args, callerID);
-
-                    object retval;
-                    try
-                    {
-                        retval = mw.Invoke(obj, args);
-                    }
-                    catch (Exception e)
-                    {
-                        throw new global::java.lang.reflect.InvocationTargetException(global::ikvm.runtime.Util.mapException(e));
-                    }
-
-                    if (mw.ReturnType.IsPrimitive && mw.ReturnType != mw.DeclaringType.Context.PrimitiveJavaTypeFactory.VOID)
-                        retval = JVM.Box(retval);
-                    else
-                        retval = mw.ReturnType.GhostUnwrap(retval);
-
-                    return retval;
+                    args = ConvertArgs(mw.DeclaringType.ClassLoader, mw.GetParameters(), args);
+                }
+                catch (InvalidCastException e)
+                {
+                    throw new global::java.lang.IllegalArgumentException(e);
                 }
                 catch (NullReferenceException e)
                 {
-                    Console.Error.WriteLine("got nre " + e);
-                    throw;
+                    throw new global::java.lang.IllegalArgumentException(e);
                 }
-                catch (global::java.lang.NullPointerException e)
+
+                // .NET reflection does not initialize interfaces when invoking their methods.
+                if (mw.DeclaringType.IsInterface)
+                    mw.DeclaringType.RunClassInit();
+
+                if (mw.HasCallerID)
+                    args = ArrayUtil.Concat(args, callerID);
+
+                object retval;
+                try
                 {
-                    Console.Error.WriteLine("got npe " + e);
-                    throw;
+                    retval = mw.Invoke(obj, args);
                 }
+                catch (Exception e)
+                {
+                    throw new global::java.lang.reflect.InvocationTargetException(global::ikvm.runtime.Util.mapException(e));
+                }
+
+                return mw.ReturnType.IsPrimitive && mw.ReturnType != mw.DeclaringType.Context.PrimitiveJavaTypeFactory.VOID
+                    ? JVM.Box(retval)
+                    : mw.ReturnType.GhostUnwrap(retval);
+            }
+            catch (NullReferenceException e)
+            {
+                Console.Error.WriteLine("got nre " + e);
+                throw;
+            }
+            catch (global::java.lang.NullPointerException e)
+            {
+                Console.Error.WriteLine("got npe " + e);
+                throw;
             }
         }
 

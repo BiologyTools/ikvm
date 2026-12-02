@@ -21,20 +21,39 @@
   jeroen@frijters.net
   
 */
+using System;
+
 using IKVM.Runtime;
+
+using ReflectionFactory = IKVM.Java.Externs.sun.reflect.ReflectionFactory;
 
 namespace IKVM.Java.Externs.java.lang.reflect
 {
 
-	static class Method
-	{
+    static class Method
+    {
 
-		public static object getDefaultValue(global::java.lang.reflect.Method thisMethod)
-		{
-			RuntimeJavaMethod mw = RuntimeJavaMethod.FromExecutable(thisMethod);
-			return mw.DeclaringType.GetAnnotationDefault(mw);
-		}
+        public static object getDefaultValue(global::java.lang.reflect.Method thisMethod)
+        {
+            RuntimeJavaMethod mw = RuntimeJavaMethod.FromExecutable(thisMethod);
+            return mw.DeclaringType.GetAnnotationDefault(mw);
+        }
 
-	}
+        public static object invokeWithCaller(global::java.lang.reflect.Method method, object target, object[] arguments, global::java.lang.Class caller)
+        {
+#if FIRST_PASS
+            throw new NotImplementedException();
+#else
+            var javaMethod = RuntimeJavaMethod.FromExecutable(method);
+            javaMethod.Link();
+            javaMethod.ResolveMethod();
+            var callerId = javaMethod.HasCallerID
+                ? global::ikvm.@internal.CallerID.create(caller, caller != null ? Class.getClassLoader0(caller) : null)
+                : null;
+            return ReflectionFactory.InvokeMethod(javaMethod, target, arguments, callerId);
+#endif
+        }
+
+    }
 
 }

@@ -67,6 +67,9 @@ namespace IKVM.Runtime
         ClassLoaderAccessor classLoaderAccessor;
         ClassLoaderAccessor ClassLoaderAccessor => JVM.Internal.BaseAccessors.Get(ref classLoaderAccessor);
 
+        RuntimeJavaModules javaModules;
+        internal RuntimeJavaModules JavaModules => LazyInitializer.EnsureInitialized(ref javaModules);
+
         protected java.lang.ClassLoader javaClassLoader;
 
 #endif

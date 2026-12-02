@@ -39,6 +39,7 @@ namespace IKVM.Java.Externs.java.lang
 #if FIRST_PASS == false
 
         static ClassLoaderAccessor classLoaderAccessor;
+        static ConstantPoolAccessor constantPoolAccessor;
 
         static ClassLoaderAccessor ClassLoaderAccessor => JVM.Internal.BaseAccessors.Get(ref classLoaderAccessor);
 
@@ -197,6 +198,16 @@ namespace IKVM.Java.Externs.java.lang
 #endif
         }
 
+        public static object getConstantPool11(global::java.lang.Class self)
+        {
+#if FIRST_PASS
+            throw new NotImplementedException();
+#else
+            var entries = RuntimeJavaType.FromClass(self).GetConstantPool() ?? Array.Empty<object>();
+            return JVM.Internal.BaseAccessors.Get(ref constantPoolAccessor).Create(entries);
+#endif
+        }
+
         /// <summary>
         /// Implements the native method 'isInstance'.
         /// </summary>
@@ -294,6 +305,25 @@ namespace IKVM.Java.Externs.java.lang
         public static global::java.lang.ClassLoader getClassLoader0(global::java.lang.Class thisClass)
         {
             return RuntimeJavaType.FromClass(thisClass).ClassLoader.GetJavaClassLoader();
+        }
+
+        public static object getModule(global::java.lang.Class self)
+        {
+#if FIRST_PASS
+            throw new NotImplementedException();
+#else
+            var type = RuntimeJavaType.FromClass(self);
+            if (type.IsArray)
+                type = type.GetUltimateElementTypeWrapper();
+
+            var loader = type.ClassLoader;
+            var module = loader.JavaModules.FindModuleForClass(type);
+            if (module != null)
+                return module;
+
+            var javaLoader = loader.GetJavaClassLoader();
+            return javaLoader == null ? loader.JavaModules.UnnamedModule : ClassLoaderAccessor.InvokeGetUnnamedModule(javaLoader);
+#endif
         }
 
         public static global::java.lang.Class getSuperclass(global::java.lang.Class thisClass)

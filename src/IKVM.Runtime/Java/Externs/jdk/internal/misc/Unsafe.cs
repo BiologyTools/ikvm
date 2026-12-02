@@ -55,6 +55,19 @@ namespace IKVM.Java.Externs.jdk.@internal.misc
         public static void ensureClassInitialized0(object self, global::java.lang.Class type) =>
             LegacyUnsafe.ensureClassInitialized(self, type);
 
+        public static bool shouldBeInitialized0(object self, global::java.lang.Class type) =>
+            LegacyUnsafe.shouldBeInitialized(self, type);
+
+        public static global::java.lang.Class defineClass0(object self, string name, byte[] bytes, int offset,
+            int length, global::java.lang.ClassLoader loader, global::java.security.ProtectionDomain protectionDomain) =>
+            IKVM.Java.Externs.java.lang.ClassLoader.defineClass1(loader, name?.Replace('/', '.'), bytes, offset, length, protectionDomain, null);
+
+        public static global::java.lang.Class defineAnonymousClass0(object self, global::java.lang.Class host, byte[] bytes, object[] patches) =>
+            LegacyUnsafe.defineAnonymousClass(self, host, bytes, patches);
+
+        public static object allocateInstance(object self, global::java.lang.Class type) =>
+            LegacyUnsafe.allocateInstance(self, type);
+
         public static bool isBigEndian0(object self) => !BitConverter.IsLittleEndian;
 
         public static bool unalignedAccess0(object self) =>

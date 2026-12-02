@@ -24,12 +24,22 @@
 using System;
 
 using IKVM.Runtime;
+using IKVM.Runtime.Accessors;
+
+using DirectHandle = java.lang.invoke.DirectMethodHandle;
+using LambdaForm = java.lang.invoke.LambdaForm;
+using MemberName = java.lang.invoke.MemberName;
+using MethodType = java.lang.invoke.MethodType;
 
 namespace IKVM.Java.Externs.java.lang.invoke
 {
 
     static class DirectMethodHandle
 	{
+
+#if !FIRST_PASS
+        static MethodAccessor<Func<MethodType, LambdaForm, MemberName, DirectHandle>> constructor;
+#endif
 
 		// this is called from DirectMethodHandle.makeAllocator() via a map.xml prologue patch
 		public static global::java.lang.invoke.DirectMethodHandle makeStringAllocator(global::java.lang.invoke.MemberName member)
@@ -41,8 +51,12 @@ namespace IKVM.Java.Externs.java.lang.invoke
 			// so we special case string construction here (to call our static factory method instead)
 			if (member.getDeclaringClass() == JVM.Context.JavaBase.TypeOfJavaLangString.ClassObject)
 			{
-				global::java.lang.invoke.MethodType mt = member.getMethodType().changeReturnType(JVM.Context.JavaBase.TypeOfJavaLangString.ClassObject);
-				return new global::java.lang.invoke.DirectMethodHandle(mt, global::java.lang.invoke.DirectMethodHandle._preparedLambdaForm(mt, global::java.lang.invoke.MethodTypeForm.LF_INVSTATIC), member, null);
+                var type = member.getMethodType().changeReturnType(JVM.Context.JavaBase.TypeOfJavaLangString.ClassObject);
+                var form = DirectHandle._preparedLambdaForm(type, global::java.lang.invoke.MethodTypeForm.LF_INVSTATIC);
+                // Both libraries have this constructor, but their compiler-generated accessors differ.
+                return MethodAccessor<Func<MethodType, LambdaForm, MemberName, DirectHandle>>.LazyGet(
+                    ref constructor, typeof(DirectHandle), ".ctor", typeof(void), typeof(MethodType), typeof(LambdaForm), typeof(MemberName))
+                    .Invoker(type, form, member);
 			}
 
 			return null;
